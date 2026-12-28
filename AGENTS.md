@@ -10,7 +10,7 @@ Short paragraphs. A sentence of several clauses joined by `;` is a `-` list.
 
 One home per kind of fact. Do not copy a fact into a second place: point to its home. When two places disagree, neither wins by default: say so (in your report, or in `project/STATUS.md` during a run) and fix the wrong one once it is clear which. What one home does not want does not move to another: a text with no home is not written.
 
-- What xoxo does, as a user sees it: `docs/`. The words used everywhere: `docs/technical/glossary.md`.
+- What xoxo does, as a user sees it: `docs/`. The words used everywhere: `docs/technical/glossary.md`. Not in `docs/`: the hints shown on errors, nor how completion and highlighting treat a specific feature (their home is the tests).
 - Exact behaviour and edge cases: the tests. Tables of cases (source, expected output, status, Python lowering) are the readable layer; keep them readable.
 - How it is built: the code and its docstrings. A minor choice not worth a test or a decision gets a short comment where it is made.
 - Rules that span modules (threads, fds, the `Ops` interface, layering): `docs/technical/architecture.md`, kept short (under about 30k chars; cited by heading, not by number), or a test when the rule can be checked (`tests/test_layers.py` for imports).

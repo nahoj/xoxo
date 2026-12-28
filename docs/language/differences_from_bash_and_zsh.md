@@ -1,6 +1,6 @@
 # xoxo for bash and zsh users
 
-What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03 (the lines on variables: 2026-12-22); the rules are in [the language reference](reference.md). Most errors below come with a hint giving the xoxo form.
+What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03 (the lines on variables: 2026-12-22); the rules are in [the language reference](reference.md).
 
 "(same as OSH)" marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); "(same as OSH `strict_x`)", one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
 
@@ -74,7 +74,7 @@ xoxo is Python with commands in it: the following are written as in Python. A st
   - xoxo: `@(n + 1)`
 
 - `((i++))`, `(( n > 3 ))`
-  - xoxo: `i += 1`, `if n > 3:`; `((…))` at the start of a command is an error with the hint `@(…)`
+  - xoxo: `i += 1`, `if n > 3:`; `((…))` at the start of a command is an error
 
 - `${x#pre}`, `${x%.c}`, `${#x}`, `${x/a/b}`
   - xoxo: `@(x.removeprefix("pre"))`, `@(x.removesuffix(".c"))`, `@(len(x))`, `@(x.replace("a", "b"))`
@@ -137,7 +137,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error: write `\$` or quote it
 
 - `((cd d && ls))`, `$((a && b))`: arithmetic, or (bash) a subshell in `$( )` `( )`,
-  - xoxo: an error with the hint `@(1 + 2)`.
+  - xoxo: an error: write arithmetic as `@(1 + 2)`.
     - A subshell right inside `$(` is written with a blank: `$( (cd d) )`
     - A subshell in a subshell is either written with a blank: `( (cd d) )`, or does not end in `))`: `((a || b) && c)`
 
@@ -176,7 +176,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: runs in its own bash: it is not kept; `re.match` in Python for the groups
 
 - `if found && size > limit`
-  - xoxo: in Python text, `&&` and `||` are errors with the hint `and`/`or`
+  - xoxo: in Python text, `&&` and `||` are errors: write `and`/`or`
 
 - a script file that is not UTF-8 is read as bytes
   - xoxo: one error line with the line and the byte (`xoxo: f.xo: line 3: not valid UTF-8 (byte 0xff)`), status 2; no traceback
@@ -190,9 +190,9 @@ Forms that are left out because another one already covers them.
 | `` `cmd` ``                          | `$(cmd)`; backquotes are reserved                                       |
 | `cat <<EOF … EOF`                    | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value`        |
 | `$'a\tb'` (C escapes)                | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters)      |
-| bash: `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so |
+| bash: `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`                   |
 | zsh: `*.(py\|md)` (no option needed) | none yet ("not implemented yet"): the same ways                         |
-| zsh: `=(cmd)` (a temp file)          | `<(cmd)`: it is a temp file already; `=(cmd)` is an error that says so  |
+| zsh: `=(cmd)` (a temp file)          | `<(cmd)`: it is a temp file already; `=(cmd)` is an error               |
 | `history`                            | none: atuin, or the file `~/.local/state/xoxo/history`                  |
 | `!!`, `!$` (history expansion)       | none: `!!` is a literal word; Up and atuin recall lines                 |
 

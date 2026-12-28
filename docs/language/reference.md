@@ -121,7 +121,7 @@ A Python statement takes the rest of its line, so capture flags that follow one 
 
 ### Decorators
 
-A decorator line starts with `@` immediately followed by a name, and ends after the decorator expression, as in Python. The expression may itself start with `@.`: `@@.imp.functools.cache` is the decorator `@.imp.functools.cache` (`@@` alone on the first line of a file is still the default switch). `@name` followed by more text on the same line is an error: it is how Xonsh writes its decorator aliases (`@thread cmd`, `@json curl …`), which xoxo does not have; the hint gives the xoxo form (a value pipe such as `curl … |> json.loads`, or nothing for `@thread` and `@unthread`, since capture behaviour is fixed). In U mode, a statement starting with `@(` is a command; decorators of the form `@(expr)` are only available where the default mode is P.
+A decorator line starts with `@` immediately followed by a name, and ends after the decorator expression, as in Python. The expression may itself start with `@.`: `@@.imp.functools.cache` is the decorator `@.imp.functools.cache` (`@@` alone on the first line of a file is still the default switch). `@name` followed by more text on the same line is an error: it is how Xonsh writes its decorator aliases (`@thread cmd`, `@json curl …`), which xoxo does not have; write a value pipe such as `curl … |> json.loads` instead (nothing for `@thread` and `@unthread`, since capture behaviour is fixed). In U mode, a statement starting with `@(` is a command; decorators of the form `@(expr)` are only available where the default mode is P.
 
 ```xoxo
 @functools.cache
@@ -133,11 +133,11 @@ def g(x): ...
 
 ### Statements without effect
 
-In P, an expression statement must have an effect: a call, `await`, `yield`, a U form, a value pipe, a string (docstring) or `...`. Anything else is a compile error with a hint. This catches shell text that is also valid Python, such as `make`, `ls -la` (`ls - la`) or `wc -l @(f)` (`wc - (l @ f)`) in a block. At the prompt, expression statements are displayed, in a block too (see Display), and the rule does not apply, except in a `def` or `class` body; a command typed that way fails with a `NameError` and the same hint.
+In P, an expression statement must have an effect: a call, `await`, `yield`, a U form, a value pipe, a string (docstring) or `...`. Anything else is a compile error. This catches shell text that is also valid Python, such as `make`, `ls -la` (`ls - la`) or `wc -l @(f)` (`wc - (l @ f)`) in a block. At the prompt, expression statements are displayed, in a block too (see Display), and the rule does not apply, except in a `def` or `class` body; a command typed that way fails with a `NameError`.
 
 ```xoxo
 for f in files:
-    wc -l @(f)            # error, hint: prefix with `$ `
+    wc -l @(f)            # error: prefix with `$ `
     $ wc -l @(f)          # a command
     print(f)              # a call
 ```
@@ -236,7 +236,7 @@ env_assign:= NAME '=' word
 p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
 ```
 
-A `list` starts in U. It appears as a U statement, after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }`, subshells and groups. `&&` and `||` exist only in a list: in P text they are a syntax error, with a hint to use `and`/`or`. So `if found && size > limit:` is rejected instead of running the command `size` with its output redirected to a file named `limit`.
+A `list` starts in U. It appears as a U statement, after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }`, subshells and groups. `&&` and `||` exist only in a list: in P text they are a syntax error: use `and`/`or`. So `if found && size > limit:` is rejected instead of running the command `size` with its output redirected to a file named `limit`.
 
 The mode of the first stage of a chain comes from the context. The mode of every other stage comes from the operator before it.
 
@@ -294,12 +294,12 @@ Lexical details:
 
 Restrictions:
 
-- A command whose first word starts with `$NAME=` is an error with the hint `NAME=value cmd`: it is Xonsh's spelling of the environment prefix, and would otherwise run a command named after the value of `$NAME`.
+- A command whose first word starts with `$NAME=` is an error: write `NAME=value cmd`. It is Xonsh's spelling of the environment prefix, and would otherwise run a command named after the value of `$NAME`.
 - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < file`) is an error.
 - `>(` and backquotes are reserved in U; `<<(` is an error (`cat < <(L)` has a blank).
 
     x=3 | cat                 # error: `NAME=value` alone has no effect here
-    echo `ls`                 # error: backquotes are reserved, the hint is `$(ls)`
+    echo `ls`                 # error: backquotes are reserved, write `$(ls)`
 
 ### Evaluation and wiring
 
@@ -358,7 +358,7 @@ build = ["make", "-j8"]
 - `${ L }`
   - captured, in the current context; the same as `$(L)`
 
-Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an error whose hint moves the P part out (`$(ls) |> .splitlines()`). In `!(p)`, `p` is one pipeline of commands (no `&&`, `||`, subshell, group or value pipe).
+Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an error: move the P part out (`$(ls) |> .splitlines()`). In `!(p)`, `p` is one pipeline of commands (no `&&`, `||`, subshell, group or value pipe).
 
 `![L]` is the delimited form of `$ L`. Like `$(…)` it may hold several lists separated by `;` or newlines (`![make; make test |-o]`): they run in turn, a capture covers all of them, and the value is the `Result` of the last. Where an open form is not allowed (an assignment value, inside brackets), `![L]` is used:
 
@@ -387,9 +387,9 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 
 ### Background
 
-`&` ends a statement like `;` does. The statement is then evaluated as a whole in the background and must end in a U stage. To keep the job as a value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its `Result`. `&` inside `$(…)`, `![…]` or `!(…)` is an error. A redirection with no target before `&` (`make 2> &1`) is the error of the redirection, with the hint `2>&1`.
+`&` ends a statement like `;` does. The statement is then evaluated as a whole in the background and must end in a U stage. To keep the job as a value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its `Result`. `&` inside `$(…)`, `![…]` or `!(…)` is an error. A redirection with no target before `&` (`make 2> &1`) is the error of the redirection: write `2>&1`.
 
-`&` follows one pipeline of commands, or one [subshell or group](#subshells) alone: `a && b &` is an error whose hint is `( a && b ) &`. A job that is a subshell, a group or a function alias runs in a thread of the shell, and starts with the variables and the directory of that moment. It has a number and no pid: the shell says `[1]`, `jobs` lists it (`( … ) &`), and the shell says when it ends. It is not a process of its own:
+`&` follows one pipeline of commands, or one [subshell or group](#subshells) alone: `a && b &` is an error: write `( a && b ) &`. A job that is a subshell, a group or a function alias runs in a thread of the shell, and starts with the variables and the directory of that moment. It has a number and no pid: the shell says `[1]`, `jobs` lists it (`( … ) &`), and the shell says when it ends. It is not a process of its own:
 
 - it sees what the shell does later to the environment and to globals (Python objects are shared)
 - its stdout and stderr stay where the shell's were at its start: a later capture or redirection does not take them. A program of it still has a terminal as its stdout, when the shell's was one. To keep this, a file that is one of them is from then on appended to, by the shell too. A socket, which cannot be opened again, is not kept: the job writes where the shell writes at the time
@@ -399,7 +399,7 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 - leaving xoxo waits for it to end
 - a program of it that opens the terminal itself (`sudo`, `ssh`) competes with the prompt
 
-A `Job` is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors whose hint is `.wait()` or `![…]`, so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
+A `Job` is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors (use `.wait()` or `![…]`), so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
 
 ```xoxo
 sleep 30 &                # the shell says when it ends
@@ -434,7 +434,7 @@ The behaviour of a form does not depend on the command: `![vim f]` captures noth
 
 A capture covers what every command of the list writes to that stream: in `![a | b |-e]` the stderr of `a` and `b` is captured, whereas `a | b 2> f` redirects only that of `b`.
 
-Reading `.out`, `.err`, `.raw_out` or `.raw_err` of a `Result` that did not capture that stream is an error whose hint gives the flag (`![… |-o]`); it is not `None`. A Xonsh user who writes `![cmd].out` is told, rather than handed `None`.
+Reading `.out`, `.err`, `.raw_out` or `.raw_err` of a `Result` that did not capture that stream is an error (add the flag: `![… |-o]`); it is not `None`. A Xonsh user who writes `![cmd].out` is told, rather than handed `None`.
 
 ```xoxo
 r = ![make -j8 |-oe]
@@ -531,13 +531,13 @@ if $ [[ $answer =~ ^(y|yes)$ ]]: $ echo ok
 
 Every redirection operator has a target, which must expand to exactly one string. There are no heredocs: use a triple-quoted string with `<<<`, or `<|`.
 
-Xonsh's named redirections are errors whose hint gives the bash spelling: a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>` (`cmd e> f` becomes `cmd 2> f`), and the words made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e` become `2>&1`, `1>&2`). Bash reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on purpose, and `echo e >f` or `echo 'e'>f` still say it.
+Xonsh's named redirections are errors, to be written in the bash spelling: a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>` (`cmd e> f` becomes `cmd 2> f`), and the words made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e` become `2>&1`, `1>&2`). Bash reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on purpose, and `echo e >f` or `echo 'e'>f` still say it.
 
 ```xoxo
 make > log 2>&1           # both streams to a file
 sort < in.txt >> out.txt
 echo a 1>&2               # to stderr
-cmd e> f                  # error, hint: `2>`
+cmd e> f                  # error: write `2>`
 cat <<< "one line"
 ```
 
@@ -654,7 +654,7 @@ Two p-strings, or a p-string and another string, next to each other on a line (`
 
 ### Glob strings
 
-A string with a `g` prefix is a glob: `g"*.py"` is the list of the paths that match, as `*.py` is in a word. The prefixes are `g`, `gp` and `pg`, lowercase: `g"…"` and `g'…'` give a `list[str]`, `gp"…"` a `list[pathlib.Path]`. A g-string is Python text only: in a word it is an error (see Strings). The same letters with one `f` or `F` (`fg`, `gf`, `gpf`, `fpg`, …) are an error, "a g-string has no replacement fields", with the hint to use `@(…)` (`g"@(d)/*.py"`). `G`, `gr`, `gb` and `gg` are no prefixes: a name, then a string, as before. `g"""` and `g'''` are an error: one quote only, and the g-string ends on its line ("unterminated g-string" otherwise).
+A string with a `g` prefix is a glob: `g"*.py"` is the list of the paths that match, as `*.py` is in a word. The prefixes are `g`, `gp` and `pg`, lowercase: `g"…"` and `g'…'` give a `list[str]`, `gp"…"` a `list[pathlib.Path]`. A g-string is Python text only: in a word it is an error (see Strings). The same letters with one `f` or `F` (`fg`, `gf`, `gpf`, `fpg`, …) are an error, "a g-string has no replacement fields": use `@(…)` (`g"@(d)/*.py"`). `G`, `gr`, `gb` and `gg` are no prefixes: a name, then a string, as before. `g"""` and `g'''` are an error: one quote only, and the g-string ends on its line ("unterminated g-string" otherwise).
 
 The content is not a Python literal: it is one word, scanned and expanded as an argument of a command is (see [Parts](words.md#parts) and [Expansion](words.md#expansion)). Quotes, `\` escapes, `$NAME`, `${NAME}`, `${NAME:-d}`, `$(…)`, `${ … }`, `@(…)`, braces and `~` all work, and `*`, `?`, `[…]` and `**` are glob characters. There is no `r` (a backslash is an escape, as in a word) and no replacement field. The differences from a word:
 
@@ -671,7 +671,7 @@ The content is not a Python literal: it is one word, scanned and expanded as an 
 
 The matches of each alternative are sorted, the alternatives keep their order and duplicates are kept, as in a word. `~` is `$HOME` as xoxo has it.
 
-A blank, `;`, `|`, `&`, `<` or `>` unquoted in a g-string, the characters that end a word, is an error with the hint to quote or escape it (`g"'a b'*"`, `g"a\ b*"`). `(` and `)` are errors as in a word (decision 157).
+A blank, `;`, `|`, `&`, `<` or `>` unquoted in a g-string, the characters that end a word, is an error: quote or escape it (`g"'a b'*"`, `g"a\ b*"`). `(` and `)` are errors as in a word (decision 157).
 
 Examples:
 
@@ -708,7 +708,7 @@ jq '.[] | .name' <| json.dumps(rows)
 
 A P stage stops before a comparison, `not`, `and`, `or`, `if … else` and lambda: `ls |> len > 3` is `(ls |> len) > 3`. A stage that needs one of these is parenthesized: `x |> (it if it else [])`.
 
-All value pipes are at one level and left associative: `jq . <| data |> json.loads` is `(jq . <| data) |> json.loads`. A second `<|` in a chain is an error whose hint is `x |> g |> f`.
+All value pipes are at one level and left associative: `jq . <| data |> json.loads` is `(jq . <| data) |> json.loads`. A second `<|` in a chain is an error: write `x |> g |> f`.
 
 A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
@@ -725,7 +725,7 @@ f = lambda x: x + 1       # use this
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
-From Xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated subshell. See [Differences From Xonsh](differences_from_xonsh.g.md).
+From Xonsh: `@$(…)` is an error (write `@($(…).split())`); `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated subshell. See [Differences From Xonsh](differences_from_xonsh.g.md).
 
 ```xoxo
 @$(ls)                    # error: write `@($(ls).split())`
@@ -744,7 +744,7 @@ ls *.@(py|md)             # error: write `*.{py,md}`
 
 - A local read before it is assigned raises `UnboundLocalError`, for `$x` too.
 - The environment is not in `globals()`: `dir()` and completion stay Python's.
-- So, as in bash, a name that you forgot to define may be read from the environment. The [prompt](../interactive.md#highlighting) and the [language server](../xoxo-lsp.md) mark such names.
+- So, as in bash, a name that you forgot to define may be read from the environment.
 - A builtin added after start-up is seen; one replaced (`builtins.open = …`) is not.
 
 At the top level (the prompt, a script, a sourced file):
@@ -934,7 +934,7 @@ r = ![echo a |-o]
 r.out                     # 'a\n'
 ```
 
-`r.parse()` is the output as a structured value, by [jc](https://kellyjonbrazil.github.io/jc/): the parser jc's magic syntax picks for the last command (aliases resolved), or the one named. No parser for the command is a `LookupError` that says to name one; jc is optional ([config.md](../config.md), Libraries at the prompt).
+`r.parse()` is the output as a structured value, by [jc](https://kellyjonbrazil.github.io/jc/): the parser jc's magic syntax picks for the last command (aliases resolved), or the one named. No parser for the command is a `LookupError` (name one); jc is optional ([config.md](../config.md), Libraries at the prompt).
 
 ```xoxo
 ![ls -l |-o].parse()                  # a list of dicts

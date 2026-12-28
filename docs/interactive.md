@@ -144,49 +144,16 @@ The prompt also fires three of Xonsh's events: `on_precommand` (`cmd`, the input
 
 ### What Tab completes
 
-Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, program names after `=`, capture flags, glob qualifiers, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`myfile` finds `MYFILE.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
+Command names, paths, `$VARIABLES`, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`myfile` finds `MYFILE.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
 
 ```xoxo
 ls ~/.con⇥                # ~/.config/
 echo $HO⇥                 # $HOME
-ls -l =pyth⇥              # =python3, the program's path when run
-ls *(⇥                    # the glob qualifiers, each with what it selects
 @ os.pa⇥                  # os.path (after `import os`)
 myfile⇥                   # MYFILE.md, when no `myfile` file exists
 ```
 
-In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥` lists `common/` and `compiler/`, `cp src/{main.py,ut⇥` the names that start with `ut`, and only that alternative is written (a file gets no space: the brace is still open; a name with a comma is quoted). After a closed group (`ls {a,b}/fo⇥`) there is nothing to offer and the bottom line says "paths: not completed after a closed `{…}`".
-
-### What each position offers
-
 The position comes from the text before the cursor, with no guessing and nothing run.
-
-- a command name: after the start of a statement, `$ `, `$(`, `${ `, `![`, `!(`, `(`, `{ `, `|`, `|&`, `|$ `, `&&`, `||`, after an env assignment (`A=1 `)
-  - commands and aliases
-- after `|-` before the closer of `$(`, `![`, `!(`
-  - capture flags
-- an argument
-  - the command's external completer (carapace), else paths; an alias's arguments as those of what it expands to (`ll -⇥` as `ls -l -⇥`); inside `alias NAME='TEXT` the text is completed as a command line, with no trailing space (`alias ll='ls --col⇥`)
-- after `=` and a first letter, in an argument, a redirection's target or an assigned value (`=gi`, `A==gi`)
-  - programs of `$PATH`, not aliases nor builtins
-- after the `(` of glob qualifiers (`*(`, `*(.`), in an argument or a redirection's target
-  - the qualifiers, with their descriptions: not one already typed (but `^` and `-`), and right after `^` or `-` only what it affects
-- after `$`
-  - environment variables
-- Python (after `@ `, `@(`, `|>`, `<|`, in a block)
-  - names and attributes
-- after `|> .` when the left side is Unix, and after `$(…).`
-  - `str` attributes
-- after `![…].`
-  - `Result` attributes
-- after `!(…).`
-  - `Job` attributes
-
-    gi⇥                       # a command name: git, gio, …
-    git checkout ma⇥          # an argument: carapace lists the branches
-    $(ls |-⇥                  # the capture flags
-    $(ls).sp⇥                 # `str` attributes: split, splitlines, …
-    !(sleep 1).wa⇥            # `Job` attributes: wait
 
 ### Python completion after calls
 
@@ -203,13 +170,11 @@ rows[0].upp⇥              # upper
 
 ### Highlighting
 
-The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. A command name that is not an alias, a builtin or a program on `$PATH` is red once the shell has its list of commands (a second or so after start); names with `/`, quotes, `$` or globs are not checked. A Python name that neither Python nor what you are typing defines is colored as `$NAME` when a variable of that name is set, since that is what it reads, and underlined when none is. This errs toward silence: the text rarely parses yet, so a name before `=`, before `,` outside brackets, after `for`, `as`, etc. counts as defined. `config.highlight` and `config.style` change it ([config.md](config.md)).
+The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. `config.highlight` and `config.style` change it ([config.md](config.md)).
 
 ```xoxo
 echo "a $HOME" | wc -l     # command `echo`, string, variable, pipe, command `wc`
 x = [n for n in range(3)]  # Python: names, keywords, numbers
-gti status                 # `gti` is red: no such command
-print(USER, usr)           # `print(USER)` reads the environment; `usr` is underlined
 config.highlight = False   # in the rc file: plain text
 ```
 

@@ -64,7 +64,7 @@ Unquoted `( ) [ ] { }` come in pairs within their command, as in Xonsh: `echo }`
 ```xoxo
 find . -name '*.orig' -exec rm {} \;
 [ -f x ] && echo HEAD@{1} *.[ch]
-echo }                    # error: unmatched `}`, with the hint: quote it or escape it: `\}`
+echo }                    # error: unmatched `}`
 ```
 
 Reference: [parts of a word](words.md#parts).
@@ -156,7 +156,7 @@ Reference: [glob strings](reference.md#glob-strings).
 
 ### Glob qualifiers
 
-zsh's qualifiers: a `(…)` glued to the end of a glob restricts and orders its matches. `.` regular files, `/` directories, `@` symbolic links, `*` executable files, `F` non-empty directories, `^` negates, `-` looks through links, `D` includes dotfiles, `n` sorts numerically, `N` gives nothing instead of an error when there is no match. Tab after the `(` lists them. The word is a glob even with no glob character (`f(N)`). Any other qualifier is an error; `*.(py|md)` is not implemented yet (use braces, `*.{py,md}(.)`).
+zsh's qualifiers: a `(…)` glued to the end of a glob restricts and orders its matches. `.` regular files, `/` directories, `@` symbolic links, `*` executable files, `F` non-empty directories, `^` negates, `-` looks through links, `D` includes dotfiles, `n` sorts numerically, `N` gives nothing instead of an error when there is no match. The word is a glob even with no glob character (`f(N)`). Any other qualifier is an error; `*.(py|md)` is not implemented yet (use braces, `*.{py,md}(.)`).
 
 ```xoxo
 ls *(.)                   # files only
@@ -191,12 +191,11 @@ Three `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [c
 
 ### No extended globs
 
-bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do not exist, and no option turns them on (a `(…)` at the end of a word is a [glob qualifier list](#glob-qualifiers), `*(.)`, as in zsh): an option cannot change how a line is read, and `@(…)` is Python (decision 139, confirmed 2026-11-23). `ls *.@(py|md)` fails with a hint. Write `*.{py,md}`, a glob per pattern, or `Path.glob` in Python.
+bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do not exist, and no option turns them on (a `(…)` at the end of a word is a [glob qualifier list](#glob-qualifiers), `*(.)`, as in zsh): an option cannot change how a line is read, and `@(…)` is Python (decision 139, confirmed 2026-11-23). `ls *.@(py|md)` fails. Write `*.{py,md}`, a glob per pattern, or `Path.glob` in Python.
 
 ```xoxosession
 $ ls *.@(py|md)
 NameError: name 'py' is not defined
-hint: xoxo has no extended globs, and `@(…)` is Python: use braces (`*.{py,md}`), one glob per pattern, or `Path.glob`
 ```
 
 ### Globs in bash, zsh and Xonsh
@@ -336,7 +335,7 @@ A script stopped by a failure exits with that command's status; a signal `n` giv
 
 ### A command that does not exist
 
-Status 127 and one line, `xoxo: NAME: command not found`, as in bash. A Python name typed alone adds a hint: `x` runs a command, `@ x` shows the value.
+Status 127 and one line, `xoxo: NAME: command not found`, as in bash. `x` alone runs a command, `@ x` shows the value.
 
 ```xoxosession
 $ nosuch
@@ -432,7 +431,6 @@ A `$ ` command that follows Python code on its line (a header, a colon, an opera
 ```xoxosession
 $ if $ echo and True: print(1)
 xoxo: `and` cannot be used unquoted in a `$ ` command that follows Python code on its line
-hint: quote it, or write the command as `![…]`
 $ if a: ![make] else: print("no")
 ```
 
@@ -440,7 +438,7 @@ Reference: [where things end](reference.md#where-things-end).
 
 ### Aliases
 
-`aliases["ll"] = "ls -la"` and `alias ll='ls -la'` define a string alias, which is xoxo text compiled when it is set (a bad text is an error there). A one-command alias replaces the command and the words you type go after it. A pipeline alias is spliced into your pipeline: with `alias psg='ps aux | grep'`, `psg ssh | wc -l` is `ps aux | grep ssh | wc -l`. An alias of several commands (`alias up='cd .. && ls'`) runs alone as a group, so its `cd` stays; used as a stage of a pipeline it runs in a subshell (so its `cd` is undone); with `&` or in `!(…)` it is an error with a hint (`$(up) |$ …` captures it). Arguments always go at the end: there is no `$args`.
+`aliases["ll"] = "ls -la"` and `alias ll='ls -la'` define a string alias, which is xoxo text compiled when it is set (a bad text is an error there). A one-command alias replaces the command and the words you type go after it. A pipeline alias is spliced into your pipeline: with `alias psg='ps aux | grep'`, `psg ssh | wc -l` is `ps aux | grep ssh | wc -l`. An alias of several commands (`alias up='cd .. && ls'`) runs alone as a group, so its `cd` stays; used as a stage of a pipeline it runs in a subshell (so its `cd` is undone); with `&` or in `!(…)` it is an error (`$(up) |$ …` captures it). Arguments always go at the end: there is no `$args`.
 
 ```xoxo
 alias ll='ls -la'

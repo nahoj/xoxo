@@ -16,7 +16,7 @@ The server speaks stdio only; clients usually add `--stdio`, which is accepted.
 
 ## What it does
 
-- Colors: the highlighting classes of the prompt, as standard LSP semantic token types. Commands are `function` (builtins also carry `defaultLibrary`), keywords and the `$ `/`@ ` markers are `keyword`, `$(`, `@(` and `![` are `macro`, strings are `string`, escapes in a word are `regexp`, numbers are `number`, `$VARS` and `NAME=` are `property`, operators, redirections and pipes are `operator`, comments are `comment`. Arguments and Python names stay plain, except a name that the file does not bind, which is read from the environment: it is a `property`, as `$NAME`. The editor can ask for the whole file or for a range.
+- Colors: the highlighting classes of the prompt, as standard LSP semantic token types. Commands are `function` (builtins also carry `defaultLibrary`), keywords and the `$ `/`@ ` markers are `keyword`, `$(`, `@(` and `![` are `macro`, strings are `string`, escapes in a word are `regexp`, numbers are `number`, `$VARS` and `NAME=` are `property`, operators, redirections and pipes are `operator`, comments are `comment`. The editor can ask for the whole file or for a range.
 - Diagnostics: the scanner's errors at once, and the compiler's first error shortly after you stop typing, with its `hint:` line. Python's own warnings (`"\d"`, `x is 1`) show as warnings, and so does a name that the file does not bind and that has a lowercase letter: "`foo` is not defined here: it would be read from the environment" (an uppercase name is meant to come from there). It can be wrong, for a file that is `source`d for instance; a file with `source`, `exec`, `globals()` or `from … import *` gets none, as any name may be bound there. Clients that pull diagnostics (IntelliJ, VS Code) pull them; the others are pushed them.
 - Completion: commands, paths, variables, Python names and attributes, and carapace and jedi as at the prompt. Typing `-` opens it, so `ls -` lists the short and long options and `ls --` the long ones.
 - Hover: the type and documentation of a Python name, in `@(…)` too. A function or class shows its signature, a module its name, anything else `name: type`. Nothing over a command or another form.
@@ -32,7 +32,7 @@ For this file:
 ```xoxo
 for f in os.listdir("."):
     $ ls -la @(f) | grep py   # `ls` and `grep` commands, `@(` a macro, `|` an operator
-echo (a                       # a diagnostic at once: `(` inside a word, with the hint
+echo (a                       # a diagnostic at once: `(` inside a word
 ```
 
 typing `ls -` completes to the options of `ls` (carapace), and `os.pa` to `os.path`.

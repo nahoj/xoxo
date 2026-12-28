@@ -36,7 +36,7 @@ Wrapper around [the Xonsh builtin](https://xon.sh/aliases.html#cd).
 
 `$PWD` follows the real directory: after a bare `os.chdir` (a Python statement, a function alias), xoxo sets it from the real one when it reads `$PWD` (a word, or Python code reading `$NAME`), before it starts a command, at the next prompt, and in `cd`, `pushd`, `popd` and `dirs`, unless it already names the same directory (it keeps its symlinks). `on_chdir` is not fired for that. So an assignment of another directory does not last: `$PWD = "/x"` then `echo $PWD` prints the real directory (bash prints `/x` until the next `cd`).
 
-*(to be split out of xoxo's core)* `cd \NAME…` goes up to the ancestor of `$PWD` that the names lead to, from the parent up (`cd \src\me` or `cd \\src\\me\\` from `/home/me/src/app` is `cd ../..`), the root named `/` (`\\src\\me\\home\\/`); other names are an error (status 1), and a directory with the literal name wins; Tab completes them.
+*(to be split out of xoxo's core)* `cd \NAME…` goes up to the ancestor of `$PWD` that the names lead to, from the parent up (`cd \src\me` or `cd \\src\\me\\` from `/home/me/src/app` is `cd ../..`), the root named `/` (`\\src\\me\\home\\/`); other names are an error (status 1), and a directory with the literal name wins.
 
 ```xoxo
 cd /tmp; cd /; cd -       # the last one prints /tmp
@@ -48,7 +48,7 @@ cd \src\me                # from /home/me/src/app: /home/me
 
 `$CDPATH`: a list of roots for a relative name (`cd proj` is `~/src/proj` with `$CDPATH = [p"~/src"]`).
 - The current directory comes first, then each root in order (zsh's order, not bash's: bash tries `$CDPATH` first, so `./x` forces the local one)
-- `~`, `$VAR` and globs are expanded in each root. Not used for `/…`, `./…`, `../…`, nor for `cd -`. Tab completes under the roots for `cd`.
+- `~`, `$VAR` and globs are expanded in each root. Not used for `/…`, `./…`, `../…`, nor for `cd -`.
 
 ### `command`
 
@@ -112,7 +112,7 @@ fg %9                     # fg: %9: no such job
 
 ### `help`
 
-xoxo's. `help NAME` prints what NAME runs, one line per definition in the words of bash's `type -a` (an alias, a builtin, a function alias, a file of the `$PATH`), then the documentation of the first: an alias's target, a function's docstring, a builtin's section of this page (then its parser's usage, else its docstring), a program's `man` page, else its `--help` (stdin from `/dev/null`) through `$PAGER` (`less` by default). A name that runs nothing, or an alias's target that does, is an error (status 1), with a hint when it is a Python name: `help(obj)` with a parenthesis is Python's help on an object. `help NAME | cmd`, `help NAME > f` and `$(help NAME)` work.
+xoxo's. `help NAME` prints what NAME runs, one line per definition in the words of bash's `type -a` (an alias, a builtin, a function alias, a file of the `$PATH`), then the documentation of the first: an alias's target, a function's docstring, a builtin's section of this page (then its parser's usage, else its docstring), a program's `man` page, else its `--help` (stdin from `/dev/null`) through `$PAGER` (`less` by default). A name that runs nothing, or an alias's target that does, is an error (status 1). `help(obj)` with a parenthesis is Python's help on an object. `help NAME | cmd`, `help NAME > f` and `$(help NAME)` work.
 
 ```xoxo
 help ll                   # ll is aliased to `ls -la', then ls's lines and `man ls`
@@ -291,11 +291,11 @@ See [Differences From Bash and Zsh](language/differences_from_bash_and_zsh.md) f
 - `builtin` - `command NAME` runs NAME with no alias in the way, a builtin as itself.
 - `caller`, `enable`, `suspend`
 - `compgen`, `complete`, `compopt` - For completion in xoxo, see [interactive.md](interactive.md).
-- `declare`, `typeset` - Hint: write a variable as `a = 1`; `$NAME = …` for the environment.
+- `declare`, `typeset` - Write a variable as `a = 1`; `$NAME = …` for the environment.
 - `eval`
 - `export`, `local` - Not commands: `export X` and `local -x X` are statements ([reference](language/reference.md#export-and-local--x)), and `export X=word` an operand of `&&` and `||`; in a pipeline they are not found.
 - `fc` - The history is prompt_toolkit's, or atuin's: see [interactive.md](interactive.md).
-- `function` - Hint: `def name(): $ cmd`.
+- `function` - `def name(): $ cmd`.
 - `getopts` - In a script, `sys.argv` and `argparse`.
 - `hash`
 - `history` - The history is prompt_toolkit's, Up and ^R.
@@ -307,11 +307,11 @@ See [Differences From Bash and Zsh](language/differences_from_bash_and_zsh.md) f
 - `shift` - `sys.argv` is a list: `del sys.argv[1]`.
 - `times` - `os.times()` gives the times.
 - `trap` - `signal.signal(…)` sets a handler.
-- `type` - Hint: `which NAME` says what a name runs; `command -v NAME` says it in bash's words. `type ls` alone would start a Python type alias.
+- `type` - `which NAME` says what a name runs; `command -v NAME` says it in bash's words. `type ls` alone would start a Python type alias.
 - `ulimit` - `resource.setrlimit(…)` sets a limit.
 - `umask` - `os.umask(0o22)` sets it and gives back the old value.
-- `unset` - Hint: `del $NAME`.
-- `until` - Hint: `while not $ cmd: …`.
+- `unset` - `del $NAME`.
+- `until` - `while not $ cmd: …`.
 - `wait` - `job = !(cmd)` starts a command, `job.wait()` waits for it.
 
 

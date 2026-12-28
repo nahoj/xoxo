@@ -28,7 +28,7 @@ In Unix-shell code, a basic command is a ***list*** (`L`) of words. A **word** i
 - an attribute, a subscript or a second call (`@x.y`, `@x[0]`, `@f(a)(b)`, `@f(a).b`): not supported yet; write `@(…)`
 - a string prefix, `f r b u p g`, before a quote (`@f"…"`): write `@(f)"…"` for the value or `@(f"…")` for a Python string
 
-A `NameError` from such a word says that `'@name'` is the literal word.
+For the literal word, write `'@name'`.
 
 ```xoxo
 echo @user@host           # error: bare text after the name
@@ -49,7 +49,7 @@ A **glob class** is a `[` and the `]` that ends it in the same piece of bare tex
 - its content is no bracket, so it may hold `(`, `)`, `{`, `}`, `[` (`*.[(]`, `*[[]*`); it holds no blank, quote, escape, `$`, `@(` or operator
 - a class whose first member is `]` is an error where a `]` could also end something (directly in `![…]` or `$[…]`, or inside an open `[`): write the command in a group, `![{ ls []a] }]`
 
-A word starting with `@$(` (Xonsh's splitting capture) is an error whose hint gives the xoxo form (`@($(…).split())`). `@$(` inside a word (`user@$(hostname)`) stays a literal `@` followed by a substitution. A word starting with `![`, `$[` or `!(` is an error except as the first word of a statement, which is then P: their values are not arguments.
+A word starting with `@$(` (Xonsh's splitting capture) is an error: write `@($(…).split())`. `@$(` inside a word (`user@$(hostname)`) stays a literal `@` followed by a substitution. A word starting with `![`, `$[` or `!(` is an error except as the first word of a statement, which is then P: their values are not arguments.
 
 A glob in command position is an error. `#` at the start of a word begins a comment.
 
@@ -60,7 +60,7 @@ echo foo\ bar \* \$HOME      # prints foo bar * $HOME
 echo ${HOME}x ${NOPE:-d}  # the value then x; d
 echo ~/src --prefix=~/x   # the home directory twice
 echo {a,b}{1,2} f{,.bak}  # prints a1 a2 b1 b2 f f.bak
-echo $((1 + 2))           # error, hint: write arithmetic as `@(…)`
+echo $((1 + 2))           # error: write arithmetic as `@(…)`
 ```
 
 ## Strings
@@ -83,16 +83,16 @@ cat <<< """two
 lines"""
 ```
 
-For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint gives both readings: ``use `@(f"…")` for a Python string`` (``use `@(p"…")` for a path`` for a p prefix, ``start the line with `@ ` for a path`` when the p-string starts the line: `@ p"~/a" / "b" |> print`), or the text, by quoting the letters (`'f'"x"`).
+For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: write `@(f"…")` for a Python string (`@(p"…")` for a path with a p prefix, or start the line with `@ ` when the p-string starts the line: `@ p"~/a" / "b" |> print`), or, for the text, quote the letters (`'f'"x"`).
 
-A `g` prefix glued to a quote at the start of a word (`echo g"x"`, `echo gp'x'`, `echo pg"x"`, `echo fg"x"`) is an error too, with the hint "a word is a glob already: write it without `g` and the quotes" (``start the line with `@ ` for a glob`` when it starts the line). Before, `echo g"x"` printed `gx`, as bash does.
+A `g` prefix glued to a quote at the start of a word (`echo g"x"`, `echo gp'x'`, `echo pg"x"`, `echo fg"x"`) is an error too: a word is a glob already, so write it without `g` and the quotes (when it starts the line, start the line with `@ ` for a glob). Before, `echo g"x"` printed `gx`, as bash does.
 
 ## Expansion
 
 For each word, when its command is reached, in this order:
 
 1. brace expansion (on the source text);
-2. `=NAME`: a word that is `=` and a name (`=python3 -V`, `ls -l =git`, as zsh's) is the path of the first executable file of that name in `$PATH` (aliases and builtins are skipped). No such program is an error; so is `=NAME` followed by more of a word (`=ls*`, `=ls"x"`), but `=`, `==`, `=-x`, `=1`, `=/bin/ls` and a quoted `'=ls'` stay text, so `[ a == b ]` works. Not done in `[[ … ]]`. `=(cmd)` is an error whose hint is `<(cmd)`;
+2. `=NAME`: a word that is `=` and a name (`=python3 -V`, `ls -l =git`, as zsh's) is the path of the first executable file of that name in `$PATH` (aliases and builtins are skipped). No such program is an error; so is `=NAME` followed by more of a word (`=ls*`, `=ls"x"`), but `=`, `==`, `=-x`, `=1`, `=/bin/ls` and a quoted `'=ls'` stay text, so `[ a == b ]` works. Not done in `[[ … ]]`. `=(cmd)` is an error: write `<(cmd)`;
 3. tilde expansion;
 4. `$NAME`, `$?`, `$(…)`, `@(…)` substitution. A list value produces one word per element, combined with the rest of the word like a brace expansion (`@(names).txt`);
 5. globbing. Only glob characters written unquoted in the source are active; substituted values are matched literally. `*`, `?` and classes as in bash; `**` matches any number of directories without descending into symbolic links to directories (bash ≥ 4.3); `***` descends into them (zsh's). Names starting with `.` are matched only by patterns starting with `.`, unless `config.dotglob` (bash's `dotglob`; `.` and `..` never). Matching is case-sensitive unless `config.nocaseglob` (bash's). A pattern with no match is an error, as with bash's `failglob`, except in a word with braces (below); `config.failglob = False` passes it unchanged, as bash does by default. Glob qualifiers, `(N)` and the like, change this word by word (below).
