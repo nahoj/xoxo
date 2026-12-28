@@ -62,22 +62,31 @@ class NotCapturedError(AttributeError):
 
 @dataclass(frozen=True, slots=True, eq=False, init=False)
 class Result:
-    """What a pipeline returns. True when it succeeded; never equal to an int or str.
+    """What a pipeline returns. True when it succeeded (``returncode`` is 0); never
+    equal to an int or str.
 
     ``out`` and ``err`` are the captured streams, decoded and not stripped, ``raw_out``
-    and ``raw_err`` the bytes; reading one that was not captured is an error, not None
-    (language reference, Capture flags). The constructor takes either, as ``str`` or
-    ``bytes``. The names follow xonsh's ``CommandPipeline`` and Python's
-    ``CompletedProcess``.
+    and ``raw_err`` the bytes; reading one that was not captured is an error, not None.
+    The names follow xonsh's ``CommandPipeline`` and Python's ``CompletedProcess``.
+
+    ```xoxo
+    r = ![git rev-parse --abbrev-ref HEAD |-o]
+    if r: print("on", r.out.strip())
+    ```
     """
 
-    returncode: int  # last command; a signal n is 128+n
-    pipestatus: tuple[int, ...]  # every command
+    returncode: int
+    """The exit status of the last command; a signal ``n`` is 128+n."""
+    pipestatus: tuple[int, ...]
+    """The exit status of every command of the pipeline."""
     _stdout: bytes | None  # not `_out`: Python would suggest it for `.out` (an error)
     _stderr: bytes | None
-    cmd: str  # display form of the pipeline, for messages
-    argv: tuple[str, ...]  # the last command's, aliases resolved: what ``parse`` reads
+    cmd: str
+    """The pipeline as messages show it."""
+    argv: tuple[str, ...]
+    """The last command's words, aliases resolved: what ``parse`` reads."""
 
+    # Either stream as ``str`` or ``bytes``. Users do not build a ``Result``.
     def __init__(
         self,
         returncode: int,
@@ -141,9 +150,9 @@ class Result:
         )
 
     def parse(self, parser: str | None = None) -> object:
-        """The output as a structured value, by jc (decision 204): the parser named,
-        or the one jc's magic syntax picks for ``argv``. An error when stdout was not
-        captured, when no parser fits, or when jc is not installed."""
+        """The output as a list or dict, by jc: the parser named, or the one jc's magic
+        syntax picks for ``argv``. An error when stdout was not captured, when no parser
+        fits, or when jc is not installed."""
         from xoxo.runtime.jc_parse import parse
 
         return parse(self.out, self.argv, parser)
@@ -184,9 +193,19 @@ class Job:
     and the ``Result`` attributes are errors whose hint is `.wait()`, so that no wait
     is hidden in an attribute access.
 
-    ``pid`` is the last process's, as bash's `$!`; None when the pipeline started none
-    of its own (callable aliases run inside the shell). It is kept after the wait,
-    when the system may have given it to another process."""
+    ```xoxo
+    tests = !(make test)
+    make lint
+    if not tests.wait(): print("tests failed")
+    ```
+    """
+
+    cmd: str
+    """The pipeline as messages show it."""
+    pid: int | None
+    """The last process's pid, as bash's `$!`; None when the pipeline started none of
+    its own (callable aliases run inside the shell). It is kept after the wait, when
+    the system may have given it to another process."""
 
     def __init__(
         self,
@@ -207,15 +226,15 @@ class Job:
         self._result: Result | None = None
 
     def wait(self) -> Result:
-        """Wait for the job and return its result; calling it again is harmless."""
+        """Wait for the job and return its ``Result``; calling it again is harmless."""
         if self._result is None:
             self._result = self._finish()
         return self._result
 
     def chunks(self) -> Generator[bytes]:
-        """The job's stdout as it arrives (decision 204), then waits for the job and
-        raises ``CommandError`` if it failed, as `$(…)` does. Closed early, it ends the
-        job's processes and waits for them, raising nothing. One reader per job."""
+        """The job's stdout in bytes, as it arrives; then waits for the job and raises
+        ``CommandError`` if it failed, as `$(…)` does. Closed early, it ends the job's
+        processes and waits for them, raising nothing. One reader per job."""
         if self._stream is None:
             raise NotCapturedError("stdout was not captured: drop `-O`")
         if self._claimed or self._result is not None:
@@ -236,7 +255,13 @@ class Job:
             result.check_returncode()
 
     def lines(self) -> Iterator[str]:
-        """``chunks`` cut into lines, decoded, without their newline."""
+        """``chunks`` cut into lines, decoded, without their newline.
+
+        ```xoxo
+        for line in !(tail -f log).lines():
+            if "ready" in line: break  # ends tail
+        ```
+        """
         return self._split(self.chunks())
 
     @staticmethod
@@ -254,6 +279,7 @@ class Job:
 
     @property
     def done(self) -> bool:
+        """Whether the job has ended; reading it does not wait."""
         return self._result is not None or self._is_done()
 
     def __bool__(self) -> bool:
@@ -271,8 +297,17 @@ class Job:
 
 class CommandError(subprocess.CalledProcessError):
     """A failed command where failure is an error (`$(…)`, `|>`, scripts). A
-    ``CalledProcessError``, so that Python code that handles one handles this;
-    ``.result`` is the ``Result``."""
+    ``CalledProcessError``, so that Python code that handles one handles this, with its
+    ``returncode``, ``cmd``, ``stdout`` and ``stderr``.
+
+    ```xoxo
+    try: head = $(git rev-parse HEAD)
+    except CommandError as e: print("no commit:", e.returncode)
+    ```
+    """
+
+    result: Result
+    """The ``Result`` of the failed command."""
 
     def __init__(self, result: Result) -> None:
         # The slots, not the properties: a stream that was not captured is None here.

@@ -48,7 +48,7 @@ Design:
 
 Every example is run before it is written, and its output is pasted, not imagined. Temp home and `LC_ALL=C.UTF-8`: `project/skills/xoxo-hands-on`.
 
-### [ ] T77.1 A generated Python API page: `Result`, `Job`, `CommandError`
+### [x] T77.1 A generated Python API page: `Result`, `Job`, `CommandError`
 
 - **Concern**: a user who has a `Result` or a `Job` finds its members only in the prose of the tour and the reference.
 - **Do**, docstrings (`src/xoxo/runtime/types.py`; no change of behaviour). They become text for users, and `help(Result)` shows them too:

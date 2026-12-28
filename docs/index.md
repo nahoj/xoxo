@@ -8,6 +8,7 @@ Welcome to xoxo documentation!
 ### Learn More
 
 - [Builtin Unix Commands](builtin_unix_commands.md): every command built into xoxo, A to Z, including ones provided by Xonsh, and some notes on known commands that are *not* builtins.
+- [Python API](python_api.g.md): the classes that xoxo's Python code meets.
 - [Configuration](config.md): `config` setting and the init file `rc.xo` (see the default one [../src/xoxo/data/rc.xo](https://github.com/nahoj/xoxo/blob/main/src/xoxo/data/rc.xo)).
 - [Language Reference](language/reference.md): the language's exact rules.
   - [Words](language/words.md): the parts of a U command word and their expansion.

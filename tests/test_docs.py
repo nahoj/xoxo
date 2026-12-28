@@ -1,10 +1,11 @@
-"""The documentation's generated files and links (`docs/language/differences_from_xonsh.toml`)."""
+"""The documentation's generated files (`gen_docs.py`, `gen_api.py`) and links."""
 
 from __future__ import annotations
 
 import importlib.util
 import json
 import re
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -23,12 +24,14 @@ def _load_tool(name: str) -> ModuleType:
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # where `dataclass` looks its annotations up
     spec.loader.exec_module(module)
     return module
 
 
 gen = _load_tool("gen_docs")
 site = _load_tool("build_site")
+api = _load_tool("gen_api")
 
 
 def test_the_toml_is_sound() -> None:
@@ -111,6 +114,69 @@ def test_html_parses_and_carries_every_row() -> None:
     assert not re.search(r"""(?:src|href)=["']https?:""", text), (
         "the page must not use the network"
     )
+
+
+# --- the Python API page -------------------------------------------------------------
+
+
+def test_the_api_page_is_current() -> None:
+    actual = (ROOT / api.OUTPUT).read_text(encoding="utf-8")
+    assert actual == api.render(), f"{api.OUTPUT} is stale: run `{api.COMMAND}`"
+    assert "decision" not in actual
+
+
+def _section(body: str) -> str:
+    source = f'class C:\n    """A class."""\n\n{body}'
+    return str(api.render_class(source, "C", "`C`", "How."))
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        pytest.param(
+            '''    a: int\n    """An attribute."""\n''',
+            "### `a`: `int`\n\nAn attribute.",
+            id="attribute",
+        ),
+        pytest.param(
+            '''    @property\n    def p(self) -> str:\n        """A property."""\n''',
+            "### `p`: `str`\n\nA property.",
+            id="property",
+        ),
+        pytest.param(
+            """    def m(self, x: str | None = None, *a, k=1) -> object:\n"""
+            '''        """A method."""\n''',
+            "### `m(x: str | None = None, *a, k=1)` → `object`\n\nA method.",
+            id="method",
+        ),
+        pytest.param(
+            '''    a: int\n    """One\n    two.\n\n    - an ``item``\n'''
+            '''      of two lines\n    - another\n    """\n''',
+            "### `a`: `int`\n\nOne two.\n\n- an `item` of two lines\n- another",
+            id="hard-wrapped",
+        ),
+        pytest.param(
+            '''    a: int\n    """Text:\n\n    ```xoxo\n    if x:\n'''
+            '''        ``y``\n\n    z\n    ```\n    """\n''',
+            "### `a`: `int`\n\nText:\n\n```xoxo\nif x:\n    ``y``\n\nz\n```",
+            id="fence",
+        ),
+        pytest.param(
+            """    _a: int\n\n    def __init__(self) -> None: ...\n\n"""
+            """    def _m(self) -> None: ...\n""",
+            "",
+            id="private",
+        ),
+    ],
+)
+def test_api_section(body: str, expected: str) -> None:
+    head = "## `C`\n\nHow.\n\nA class."
+    assert _section(body) == (f"{head}\n\n{expected}" if expected else head)
+
+
+def test_api_refuses_a_missing_docstring() -> None:
+    with pytest.raises(api.UndocumentedError, match=r"C\.a has no docstring"):
+        _section("    a: int\n")
 
 
 # --- links ---------------------------------------------------------------------------

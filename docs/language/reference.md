@@ -388,7 +388,7 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 
 ### Background
 
-`&` ends a statement like `;` does. The statement is then evaluated as a whole in the background and must end in a U stage. To keep the job as a value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its `Result`. `&` inside `$(…)`, `![…]` or `!(…)` is an error. A redirection with no target before `&` (`make 2> &1`) is the error of the redirection: write `2>&1`.
+`&` ends a statement like `;` does. The statement is then evaluated as a whole in the background and must end in a U stage. To keep the job as a value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its [`Result`](../python_api.g.md#result). `&` inside `$(…)`, `![…]` or `!(…)` is an error. A redirection with no target before `&` (`make 2> &1`) is the error of the redirection: write `2>&1`.
 
 `&` follows one pipeline of commands, or one [subshell or group](#subshells) alone: `a && b &` is an error: write `( a && b ) &`. A job that is a subshell, a group or a function alias runs in a thread of the shell, and starts with the variables and the directory of that moment. It has a number and no pid: the shell says `[1]`, `jobs` lists it (`( … ) &`), and the shell says when it ends. It is not a process of its own:
 
@@ -400,7 +400,7 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 - leaving xoxo waits for it to end
 - a program of it that opens the terminal itself (`sudo`, `ssh`) competes with the prompt
 
-A `Job` is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors (use `.wait()` or `![…]`), so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
+A [`Job`](../python_api.g.md#job) is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors (use `.wait()` or `![…]`), so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
 
 ```xoxo
 sleep 30 &                # the shell says when it ends
@@ -435,7 +435,7 @@ The behaviour of a form does not depend on the command: `![vim f]` captures noth
 
 A capture covers what every command of the list writes to that stream: in `![a | b |-e]` the stderr of `a` and `b` is captured, whereas `a | b 2> f` redirects only that of `b`.
 
-Reading `.out`, `.err`, `.raw_out` or `.raw_err` of a `Result` that did not capture that stream is an error (add the flag: `![… |-o]`); it is not `None`. A Xonsh user who writes `![cmd].out` is told, rather than handed `None`.
+Reading `.out`, `.err`, `.raw_out` or `.raw_err` of a [`Result`](../python_api.g.md#result) that did not capture that stream is an error (add the flag: `![… |-o]`); it is not `None`. A Xonsh user who writes `![cmd].out` is told, rather than handed `None`.
 
 ```xoxo
 r = ![make -j8 |-oe]
