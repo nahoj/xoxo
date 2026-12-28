@@ -1,0 +1,35 @@
+README.md
+  s_45a5ed25bd3857::t_07f301a78ea2e4 174
+docs/builtin_unix_commands.md
+  s_45a5ed25bd3857::t_9021ccf00b830d 285,320
+docs/index.md
+  s_45a5ed25bd3857::t_4d4ff53fdcb84a 16-17
+docs/interactive.md
+  s_45a5ed25bd3857::t_7590446e89a017 108
+docs/language/coming_from_xonsh.md
+  s_45a5ed25bd3857::t_1917bf99b54665 64
+project/STATUS.md
+  s_45a5ed25bd3857::t_d37b2c2fb7c34b 3,5
+project/TASKS.md
+  s_45a5ed25bd3857::t_9077eb6b546ae4 9
+tests/e2e/test_pty.py
+  s_45a5ed25bd3857::t_9ba0073d1457ef 17-18,214-216,225-229
+tests/repl/test_atuin.py
+  s_45a5ed25bd3857::t_92bdc250964e48 4-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "327a678ad9b6aa0633fb3a0c4c247f32b9fc844b",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
