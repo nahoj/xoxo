@@ -1371,7 +1371,7 @@ def build():
     local -x PATH = $PATH + ["/opt/y/bin"]
     $ printenv PATH | tr : '\n' | tail -2
 build()
-$ printenv PATH | grep -c /opt/ || true
+$ printenv PATH | tr : '\n' | grep -c '^/opt/[xy]/bin' || true
 #> /opt/x/bin
 #> /opt/x/bin
 #> /opt/y/bin
