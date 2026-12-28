@@ -1,0 +1,39 @@
+AGENTS.md
+  s_45a5ed25bd3857::t_6f0913e5a94396 13
+docs/builtin_unix_commands.md
+  s_45a5ed25bd3857::t_8260683c627fc8 39,51,115,294,298,310,313-314
+docs/interactive.md
+  s_45a5ed25bd3857::t_4a8cfa5009ef28 147,173
+docs/language/differences_from_bash_and_zsh.md
+  s_45a5ed25bd3857::t_12f17c46ef2439 3,77,140,179,193,195
+docs/language/differences_from_xonsh.g.html
+  s_45a5ed25bd3857::t_261dd93903fccb 73
+docs/language/differences_from_xonsh.g.md
+  s_45a5ed25bd3857::t_ad9266c73179a7 26-27,32-35,44,99,109,117,154,175,188-189,202,210-215
+docs/language/differences_from_xonsh.toml
+  s_45a5ed25bd3857::t_313d7e12be0b84 82,145,221,424,481,553,721,749,768,806,924,987,996,1096,1124,1210,1220,1230,1240,1250,1260
+docs/language/reference.md
+  s_45a5ed25bd3857::t_e79619c039190a 124,136,140,239,297,302,361,390,392,402,437,534,540,657,674,711,728,747,937
+docs/language/tour.md
+  s_45a5ed25bd3857::t_ad54cd7ed61dd7 67,159,194,338,441
+docs/language/words.md
+  s_45a5ed25bd3857::t_729c1ce4b80f6f 31,52,63,86,88,95
+docs/xoxo-lsp.md
+  s_45a5ed25bd3857::t_a2ad3a8add86f6 19,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51ce1235d8896db5db2ac1bd7bab52b0f04cba14",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
