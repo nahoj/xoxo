@@ -36,7 +36,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from xoxo.completion.contexts import Nothing, Shadow
-from xoxo.syntax.arrows import Arrow, arrows, parameter_names
+from xoxo.syntax.arrows import Arrow, arrows, needs_parentheses, parameter_names
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS
 from xoxo.syntax.nesting import accepts
 from xoxo.syntax.tokens import PAREN_OPENERS, Mode, Tok, Token
@@ -292,7 +292,7 @@ class _Render:
         inside = [a for a in self.arrows if start <= a.index < end]
         heads = {a.params.start if a.params else a.index: a for a in inside}
         colons = {a.params.stop - 1 if a.params else a.index: a for a in inside}
-        wrapped = {a.index for a in inside if self._wraps(a)}
+        wrapped = {a.index for a in inside if needs_parentheses(self.text, tokens, a)}
         closes = {min(a.end, end) for a in inside if a.index in wrapped}
         i = start
         while i < end:
@@ -365,16 +365,6 @@ class _Render:
             parts.append(")")
         self.free += [n for n in free if n not in bound]
         return "".join(parts)
-
-    def _wraps(self, arrow: Arrow) -> bool:
-        """Whether its `lambda` needs parentheses, as the compiler writes them: a stage,
-        or parameters over several lines."""
-        if arrow.pipe is not None:
-            return True
-        if not arrow.params:
-            return False
-        first, last = (self.tokens[arrow.params[0]], self.tokens[arrow.params[-1]])
-        return "\n" in self.text[first.start : last.end]
 
     def _attribute_or_keyword(self, i: int, start: int) -> bool:
         if i > start and self.walk.is_dot(i - 1):

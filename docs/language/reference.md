@@ -731,14 +731,14 @@ if $ whoami |> u => u == "root": print("careful")
 
 **Parameters.** One name, or a parenthesized list of all that `lambda` accepts, `()` included. No annotations.
 
-**Implicit.** With no parameters before it, `=> expr` is `lambda _=None: expr`: it takes one argument or none. `_` in it is that argument, not the last value of the prompt; `() => _` reads the outer `_`.
+**Implicit.** With no parameters before it, `=> expr` is `lambda _=None: expr`: it takes one argument or none. `_` in it is that argument, not the last value of the prompt; `() => _` reads the outer `_`. After a keyword argument's `=` it needs a blank, `key= => -_`: `==>` starts with `==`.
 
 **As a stage.** After `|>` or `<|`, a lambda needs no parentheses and ends at the next value pipe of its level: `5 |> x => x > 3 |> print` prints `True`. So its parameters are not seen by the later stages. Coconut differs: its lambda takes the rest of the chain.
 
 - Only a lambda that is itself a stage ends there: in `f = x => x |> g` and `a |> (x => x |> g)` the pipe is in the lambda.
 - A lambda nested in a stage lambda, outside brackets, ends where it does: `a |> x => y => x |> g` pipes into `g` after both.
 
-**Python only.** In a command, `=>` is text: `x => 1` typed as a statement runs `x`, with the output redirected to `=`; `@ x => 1` is the lambda. As in a `lambda`, `$ ` cannot open a command in the body (use `$(…)`), and `{…=}` in an f-string cannot show an arrow lambda yet.
+**Python only.** In a command, `=>` is text: `x => 1` typed as a statement runs `x` with the argument `=` and its output redirected to a file `1`; `@ x => 1` is the lambda. As in a `lambda`, `$ ` cannot open a command in the body (use `$(…)`), and `{…=}` in an f-string cannot show an arrow lambda yet.
 
 ```xoxo
 f(x) => 1                 # error: `=>` needs a name or a parenthesized list of parameters before it

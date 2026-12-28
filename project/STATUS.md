@@ -1,5 +1,7 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- M76 (arrow lambdas, `it` dropped): T76.1 to T76.3 are built (arrow lambdas compile and complete), not reviewed. The other notes under "To plan" there are still to plan.
+- M76 (arrow lambdas, `it` dropped): T76.1 to T76.3 are reviewed and closed; next is T76.4 (remove `it`). The other notes under "To plan" in TASKS.md are still to plan.
+- **Beyond the tasks**: value pipes in an f-string field (`f"{xs |> len}"`) were a syntax error unless the field held another xoxo form; fixed in the review.
+- **Moved to the backlog**: Tab after `@ a + b |> .` offers `b`'s attributes (`backlog/agent-proposed.md`, Polish candidates).
 - **Choices**: `|> .name` stays next to the lambdas; `|> => _.upper()` needs no parentheses, as in Coconut (M76, Design).
-- **Question** (blocks nothing), M76: does a lambda that is a stage end at the next value pipe (what the tasks build), or take the rest of the chain, as in Coconut?
+- **Question** (blocks nothing), M76: does a lambda that is a stage end at the next value pipe (what is built), or take the rest of the chain, as in Coconut?

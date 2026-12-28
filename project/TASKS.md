@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M73, T74 and T75 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75).
+M73, T74 and T75 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75). So are T76.1 to T76.3 (arrow lambdas): `git show 5308616:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -54,92 +54,13 @@ if $ whoami |> u => u == "root": print("careful")
   - (a) as in Coconut, it takes all that follows, pipes included: `a |> x => b |> c` is `a |> (x => b |> c)`. The same result when `b` is a plain call, but `5 |> x => x > 3 |> print` is `x > (3 |> print)`: Coconut prints 3, then raises a `TypeError` (tried). A `|$ cmd` after it would run inside the lambda, so the statement would no longer end in a command (display, `$?`, checks).
   - (b) **chosen**: it ends at the next value pipe of its level, so a chain reads left to right: `5 |> x => x > 3 |> print` prints True. Comparisons, `and`, `if … else` are in the lambda, so `|> x => x if x else []` needs no parentheses. The cost: the stage lambda's `x` is not visible in the stages after it, and Coconut code that relies on that must add parentheses.
   - Only a lambda that is itself a stage ends there: in `f = x => x |> g` and `a |> (x => x |> g)` the pipe is in the lambda.
-  - A lambda nested in a stage lambda, outside brackets, ends where it does: `a |> x => y => x |> g` pipes into `g` after both (built in T76.1; for the reference in T76.2).
+  - A lambda nested in a stage lambda, outside brackets, ends where it does: `a |> x => y => x |> g` pipes into `g` after both.
 - **`it` goes, with every reference to it in the code, the tests and the docs** (PO), and no hint for it (Conventions, No compatibility). The function side is a callable, or starts with `.name` (kept: it is Coconut's too, and the shortest form). `f(it, 1)` becomes `x => f(x, 1)`.
 - **Not taken**: `->`, Coconut's statement lambdas (`def (x) => …`), `⇒`, a bare `lambda x: …` as a stage (parentheses, as today).
 
 **Question for the PO** (blocks nothing; (b) is built): does a stage lambda end at the next value pipe (b), or take the rest of the chain as in Coconut (a)? Going from (b) to (a) changes one rule of `syntax/arrows.py`, plus the display and checks of a chain that ends in `|$`.
 
 **How it is built.** One module, `syntax/arrows.py`, reads the tokens and says for each `=>` where its parameters start and its body ends. The parser, the names of the buffer and completion all use it: none finds the bounds itself. The parser turns them into pieces, `compiler/prewrite.py` writes these as `lambda`, and `ast.parse` does the rest. No new AST node, nothing at run time.
-
-### [x] T76.1 The `=>` token and the bounds of an arrow lambda
-
-- **Concern**: `syntax/`. `=>` is an `ERROR` token "arrow lambdas: not implemented yet" (`scan_pforms.arrow`).
-- **Do**, scanner:
-  - `Tok.ARROW`, emitted by `scan_pforms.arrow` in mode P, with `state.touch(frame, Tok.ARROW)`. Before the `=` of `_OPERATOR`, as now, so that it never sets `assign_seen`. Add it to `_OPERAND_FOLLOWS` (`x => @.env`).
-  - A line that ends in `=>` outside brackets does not continue (`lambda x:` does not either).
-  - `$ ` in the body is refused where it is in a `lambda`'s (`x => $ ls`), also after `not`, `and`, etc. in a header (`if xs |> x => not $ ls:`): a flag on `PRegionFrame` set by an arrow, read by `_open_form_legal`. The message and hint are today's.
-  - `_FORM` (`scan_p.py`) also matches `=>`, so that an f-string field that holds one is scanned. It is searched in the expression only, which must stay so: `f"{3:=>10}"` and `f"{$HOME:=>40}"` are format specs (fill `=`, align `>`).
-- **Do**, `syntax/arrows.py`: `arrows(text, tokens) -> list[Arrow]`, in source order; empty at once when there is no `ARROW`. Pure, never raises, usable on an unfinished text. An `Arrow` has the index of its `=>`, the tokens of its parameters (none: implicit), the pipe it is a stage of (`|>` or `<|`), the index where its body ends (when it is a stage, or its parameters hold a newline: T76.2 wraps these), and its `Diagnostic` if it is wrong.
-  - Parameters: the token before `=>` is a name that is no keyword, or a `)` whose `(` is a `PY_OPEN`; and the token before *that* leaves room for an operand. Otherwise, if the token before `=>` itself leaves room for an operand, it is implicit. `scan_pforms._operand_starts` has this rule for a frame: share one function of the token kind and text, with `ARROW` in it.
-  - A stage: the first token before the parameters (before `=>` when implicit) that is not `CONT` or `COMMENT` is a `VPIPE` or `LPIPE`.
-  - The end of the body: before the first token, at the depth of the `=>`, that is a value pipe (for a stage only: any other lambda takes the pipes); a closer; `,`; `=`; a `:` that is not a `lambda`'s; `for`, `async`, `as`, `from`; an `else` with no `if` of the body; or any token that is not Python text or a form in it (`NEWLINE`, `SEMI`, `AND_AND`, `HEADER_COLON`, `STMT_…`, etc.). Then back over `CONT` and `COMMENT`.
-  - An f-string field has no bracket token: a `PY_STR` that ends in `{` and not in its quote opens a level, one that does not start a literal (it starts with `}`, `!`, `:` or `=`) closes one. So the body ends before the `}` in `f"{xs |> x => x[0]}"`, and goes on after the string in `x => f"{$A}b" + x`.
-  - Diagnostics, at the `=>`:
-    - no parameters it can read (`f(x) => 1`, `a.x => 1`, `1 => 1`, `None => 1`): "`=>` needs a name or a parenthesized list of parameters before it", hint "`x => …`, `(x, y) => …`, or `=> …`, whose argument is `_`";
-    - a `:` at the depth of the parameters that is not a `lambda`'s: "a lambda's parameters have no annotations";
-    - no body (`f = x =>`, `a |> x => |> f`): "`=>` needs an expression after it".
-- **Do**, readers of tokens: the parser says "arrow lambdas: not implemented yet" for `ARROW` until T76.2 (`_NOT_IMPLEMENTED`); `highlight.py`: class `p.operator`, and `match => 1` is a name (`_NOT_AFTER_SOFT`); `bound_names.py`: the parameters are bound, and `_` for an implicit one.
-- **Tests**: `test_scanner_modes.py` (the two `ERROR[=>]` rows change; `x=>1` in a call, `==`, `>=`, the two format specs, `x => @.env`); `tests/syntax/test_arrows.py`, a table (source → parameters, stage, body, or message) with one row per rule and per ender above, nested lambdas, a chain of three stage lambdas, a comment after the body, unfinished texts; highlight, bound names; `test_status.py`: `f = x =>`, `f = (x =>` and `ls |> x =>` have the verdicts of the same texts with `lambda x:`.
-- **Done**: the suite, seeds 1–6 (Conventions), `-m perf` (the scanner is a budgeted path).
-- **Files**: `syntax/{tokens,scan_pforms,scan_p,arrows,highlight,bound_names,parser}.py`, tests.
-
-### [x] T76.2 Arrow lambdas compile
-
-- **Concern**: `syntax/parser.py`, `syntax/nodes.py`, `compiler/prewrite.py`.
-- **Do**: the parser computes `arrows` once, as `_guard_indices`, and raises an arrow's diagnostic when it reaches it. New pieces, named after what they are, handled wherever pieces are matched (`sexpr.py`, `prewrite.py`, `nodes.PRegion`; look for `Guard`):
-
-  | Source | Rewritten |
-  |---|---|
-  | before `x` in `x =>` | `lambda ` (zero width) |
-  | the `(` of `(x, y) =>` | `lambda ` |
-  | its `)` to `=>`, or `=>` alone | `: ` |
-  | an implicit `=>` | `lambda _=None: ` |
-
-  - Always `: ` with the blank: `x =>= 3` must not become `:=`.
-  - A lambda that is a stage is wrapped: `(` before `lambda`, `)` at the end of its body. So is one whose parameters hold a newline (without the user's parentheses the line would end); the `)` then goes where its body ends. Any other is not wrapped, so that Python's precedence decides.
-  - The `(` of the parameters is never a `Guard`, even with a value pipe in a default (`(x=a |> f) => x`).
-  - `vpipes.py` needs no change for it: a wrapped lambda is an operand of the spine. Update its docstring and `prewrite`'s.
-  - `f"{(x => x)(1)=}"`: Python would copy the rewritten text into the value. Error "`=>` in a `{…=}` field: not implemented yet" (the same leak of `|>` is in the backlog).
-- **Tests**:
-  - `tests/syntax/test_parser.py`, `tests/compiler/test_prewrite.py`: one row per piece. `test_vpipes.py`, `CHAINS`:
-    - `@ y = a |> x => x + 1 |> f` → `y = f((lambda x: x + 1)(a))`
-    - `@ y = a |> x => x > 3 |> f` → `y = f((lambda x: x > 3)(a))`
-    - `@ y = a |> => _ + 1` → `y = (lambda _=None: _ + 1)(a)`
-    - `@ f = x => x |> g` → `f = lambda x: g(x)`
-    - `@ y = a |> (x => x |> g) |> h` → `y = h((lambda x: g(x))(a))`
-    - `@ y = a |> x => y => x + y` → `y = (lambda x: lambda y: x + y)(a)`
-    - `@ y = a |> x => x | 1 |> g` → `y = g((lambda x: x | 1)(a))`
-    - `@ y = f <| x => x` → `y = f(lambda x: x)`
-    - `ls |> x => x.upper() |$ wc -l`: as today's row of `it.upper()`, with the lambda; its statement rules too (nothing displayed).
-  - `tests/cases/chains.xo`, replacing "arrow lambdas are not built": the design's examples that need no network; each kind of parameter; `(=> _)()` is None; `() => _`; in a call's arguments (`key=x => -x`), a comprehension, a dict value, a slice, a ternary (`3 if xs |> x => x else 4`), `@(…)`, `$(…)`, an f-string field, a header, `make && @ …`; parameters over two lines; a lambda that reads `$x` of its parameter (`echo hi |> x => $(echo $x)`); in a subshell's body, reading its local; in a string alias; each error.
-  - `test_positions.py`: a `NameError` in a stage lambda's body and in a default has its carets on the user's text, after a non-ASCII character too. A Python syntax error in the body (`a |> x => 1 +`) points into the source and names no sentinel.
-  - Language server: `test_diagnostics.py`, `test_python.py`, `test_symbols.py`: a file with `f = x => x` has no diagnostic, `f` is in the outline, and hover on a name inside a lambda works as in the `lambda`.
-  - `tests/programs.py`: `f = x => x`, `a |> x => g(x)`, `xs |> => _` in `FORMS`.
-- **Docs**: `reference.md`, "Arrow lambdas" rewritten from the design (parameters, implicit, where one ends as a stage, in a command `=>` is text), its place in "Precedence", and `=>` out of "Not included"; `differences_from_xonsh.toml`, the row "Arrow lambdas" (status `mvp`), then `tools/gen_docs.py`. Decisions: 39 becomes
-
-      ## 39. An arrow lambda that is a stage ends at the next value pipe
-
-      `a |> x => b |> c` is `(a |> (x => b)) |> c`. Anywhere else an arrow lambda has `lambda`'s precedence.
-
-      Options: Coconut's, where it takes the rest of the chain: `5 |> x => x > 3 |> print` compares 5 with what `print` returns, and a `|$ cmd` runs inside the lambda. The stage lambda's name is then visible in the later stages.
-
-  and in 148 "implicit lambdas" leaves the list "left for later"; "Not planned" gets `->` and statement lambdas.
-- **Done**: the suite, seeds 1–6.
-- **Files**: the three above, `sexpr.py`, tests, docs, `decisions.md`.
-
-### [x] T76.3 Completion knows the parameter of a stage lambda
-
-- **Concern**: `completion/analyze_p.py`, `completion/shadow.py`. After `ls |> x => x.sp` Tab should offer `str`'s methods, as `ls |> it.sp` does today. `it` itself still works until T76.4.
-- **Do**:
-  - `arrows` on the tokens before the cursor gives the lambdas whose body holds it. When the name before the `.` is the first parameter of such a lambda, and that lambda is a stage of a `|>` (without parentheses, or alone in them: `ls |> (x => x.sp`), its value is the pipe's. For an implicit one the name is `_`. The innermost lambda that binds the name decides; other parameters, and lambdas that are no stage, are completed as a `lambda`'s today.
-  - `_name_chain`: the static answer with no jedi, as for `it` (`Typed(str)` after a Unix pipeline, `Attr` after a plain name).
-  - `shadow.py`: the line `x = __xoxo_v{k}__` before the primary, `x` not free. `_Render.range` writes an arrow lambda as `lambda` (parentheses around a stage), with its parameters bound. A stage lambda before the cursor is a function applied to the value: `(lambda x: x.split())(__xoxo_v0__)`.
-  - `_chain`, `_enclosing_pipe`: walking left, a stage lambda is crossed whole: `ls |> x => x > 3 |> .` must not stop at the `>`. The `=>` of any other lambda is a boundary (`f = x => x |> .` starts at `x`).
-  - Names: after `=>`, as after any operator.
-- **Tests**: `contexts.py`: rows 58 and 59 leave `LATER` (58 is `Attr(("x",))`, as `lambda x, y: x.` is today; check it first); one row per point above. `test_shadow.py`: a stage lambda at the cursor, implicit, in parentheses, after one or two stages, with a header before (`for p in ps: p |> x => x.a`), and before the cursor. `test_jedi.py`: `ls |> .splitlines() |> x => x[0].st`, `$(ls) |> x => x.split() |> .`
-- **Done**: the suite, seeds 1–6, `-m perf`; by hand in the REPL (`xoxo-hands-on`): `ls |> x => x.sp`, Tab, and `ls |> => _.sp`, Tab.
-- **Files**: the two above, tests.
 
 ### [ ] T76.4 Remove `it`
 

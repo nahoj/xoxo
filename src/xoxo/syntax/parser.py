@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Literal, TypeGuard
 
 from xoxo.syntax import nesting
-from xoxo.syntax.arrows import Arrow, arrows
+from xoxo.syntax.arrows import arrows, needs_parentheses
 from xoxo.syntax.braces import BraceError, has_unquoted_brace, parse_braces
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.keywords import RESERVED_NAME
@@ -401,7 +401,7 @@ class _Parser:
         """What the arrow lambdas put in place of the current token, or before it."""
         token = self.tokens[self.i]
         if (arrow := self.lambdas.heads.get(self.i)) is not None:
-            if self.lambdas.is_wrapped(arrow):
+            if needs_parentheses(self.src.text, self.tokens, arrow):
                 pieces.add(WrapOpen(Span(token.start, token.start)))
                 wrapped.append(arrow.end)
             if arrow.params:
@@ -1412,7 +1412,6 @@ class _Lambdas:
     one with a diagnostic is only in ``arrows``."""
 
     def __init__(self, text: str, tokens: list[Token]) -> None:
-        self._text, self._tokens = text, tokens
         found = arrows(text, tokens)
         self.arrows = {a.index: a for a in found}
         good = [a for a in found if a.diagnostic is None]
@@ -1420,16 +1419,6 @@ class _Lambdas:
         self.heads = {a.params.start if a.params else a.index: a for a in good}
         # by the `)` of a parameter list, else by the `=>`
         self.colons = {a.params[-1] if len(a.params) > 1 else a.index: a for a in good}
-
-    def is_wrapped(self, arrow: Arrow) -> bool:
-        """Whether the lambda needs parentheses: a stage, or parameters over several
-        lines (the list's own parentheses are gone). Else Python's precedence says."""
-        if arrow.pipe is not None:
-            return True
-        if not arrow.params:
-            return False
-        first, last = self._tokens[arrow.params[0]], self._tokens[arrow.params[-1]]
-        return "\n" in self._text[first.start : last.end]
 
 
 class _Pieces:

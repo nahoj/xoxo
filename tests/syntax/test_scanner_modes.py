@@ -305,6 +305,8 @@ ARROWS = [
      f'{P} PY[x] PY[=] PY_STR[f"{{] VAR[$HOME] PY_STR[:=>40}}"]'),
     ('x = f"{y => y}"',
      f'{P} PY[x] PY[=] PY_STR[f"{{] PY[y] ARROW[=>] PY[y] PY_STR[}}"]'),
+    ('x = f"{y |> z:|>9}"',
+     f'{P} PY[x] PY[=] PY_STR[f"{{] PY[y] VPIPE[|>] PY[z] PY_STR[:|>9}}"]'),
     ("x = y =>\nz", f"{P} PY[x] PY[=] PY[y] ARROW[=>] NEWLINE[\\n] {S} W_TEXT[z]"),
 ]  # fmt: skip
 

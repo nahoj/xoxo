@@ -232,6 +232,10 @@ try: @ "a" |$ false |> print
 except Exception as e: print(type(e).__name__)
 #> CommandError
 
+# in an f-string field
+print(f"{'ab' |> len}{len <| 'abc'}")
+#> 23
+
 # arrow lambdas (language reference, Arrow lambdas)
 
 f = x => x + 1

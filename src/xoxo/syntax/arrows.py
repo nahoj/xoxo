@@ -13,7 +13,7 @@ from xoxo.syntax.scan_pforms import operand_follows
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import BODY_OPENERS, Mode, Tok, Token
 
-__all__ = ["Arrow", "arrows", "parameter_names"]
+__all__ = ["Arrow", "arrows", "needs_parentheses", "parameter_names"]
 
 _BLANK = frozenset({Tok.CONT, Tok.COMMENT})
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
@@ -89,6 +89,18 @@ def parameter_names(text: str, tokens: list[Token], arrow: Arrow) -> list[str]:
             names.append(word)
         previous = word
     return names
+
+
+def needs_parentheses(text: str, tokens: list[Token], arrow: Arrow) -> bool:
+    """Whether its `lambda` is written in parentheses: a stage, or parameters over
+    several lines (the list's own parentheses are gone). Else Python's precedence
+    says."""
+    if arrow.pipe is not None:
+        return True
+    if not arrow.params:
+        return False
+    first, last = tokens[arrow.params[0]], tokens[arrow.params[-1]]
+    return "\n" in text[first.start : last.end]
 
 
 def _arrow(
