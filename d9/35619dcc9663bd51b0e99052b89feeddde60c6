@@ -1,0 +1,43 @@
+docs/language/differences_from_xonsh.g.html
+  s_45a5ed25bd3857::t_58f8de41368135 74
+docs/language/differences_from_xonsh.g.md
+  s_45a5ed25bd3857::t_d739e712f65b75 187
+docs/language/differences_from_xonsh.toml
+  s_45a5ed25bd3857::t_942a9eff305535 956-964
+project/STATUS.md
+  s_45a5ed25bd3857::t_b7af4350617bb4 3-5
+project/TASKS.md
+  s_45a5ed25bd3857::t_4a234373ea4299 9
+project/backlog/agent-proposed.md
+  s_45a5ed25bd3857::t_8475f9192e41a4 19
+src/xoxo/interpreter/execute.py
+  s_45a5ed25bd3857::t_cd63bb1b936947 62,91,95-96,101-102
+src/xoxo/syntax/starts.py
+  s_45a5ed25bd3857::t_dad83376121db3 156-157,433-451
+tests/cases/chains.xo
+  s_45a5ed25bd3857::t_123b23aa958819 437
+tests/cases/failures.xo
+  s_45a5ed25bd3857::t_9b8d5dc443e732 296-302
+tests/interpreter/test_execute.py
+  s_45a5ed25bd3857::t_619001132dcafd 387-395
+tests/interpreter/test_sources.py
+  s_45a5ed25bd3857::t_8816950d8512b2 421-422
+tests/syntax/test_scanner_modes.py
+  s_45a5ed25bd3857::t_8f26278b36f38f 55-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d935619dcc9663bd51b0e99052b89feeddde60c6",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
