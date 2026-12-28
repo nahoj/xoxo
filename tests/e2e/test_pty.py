@@ -926,6 +926,8 @@ def test_a_second_ctrl_c_leaves_a_thread_job_that_does_not_hear_it(
         while _running(marker):  # the first one arrived
             assert time.monotonic() - t0 < 10
             _read_for(fd, 0.1)
+        # xoxo may hear it after the marker does: two pending SIGINT are one
+        _read_for(fd, 1.0)
         _ctrl_c_to_the_prompt(fd)
         os.write(fd, b"jobs\r")
         _until_prompt_after(fd, b"Running")
