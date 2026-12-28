@@ -140,7 +140,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 | a path variable assigned a reference to itself | `$PATH = "/opt/bin:$PATH"` keeps the entry `$PATH`, expanded at each read: `RecursionError` in every later command | the entry stands for the old entries, as in bash | bash, robustness |  |
 | unset in Python | `KeyError` | `KeyError` | python |  |
 | a bare name that Python does not define | `print(HOME)` is a `NameError` | it reads the environment, after locals, globals and builtins; the prompt and `xoxo-lsp` mark such names | intent |  |
-| a value with no text form | commands get `str()` of it: `<built-in function print>`, `[1, 2]` | an error, in a word that reads it and when a command starts (`*PATH` and `*DIRS` lists and the other types Xonsh knows have a text form) | robustness |  |
+| a value with no text form | commands get `str()` of it: `<built-in function print>`, `[1, 2]` | an error, when it is assigned to the environment, in a word that reads it and, for a global that is a variable by its name, when a command starts (`*PATH` and `*DIRS` lists and the other types Xonsh knows have a text form) | robustness |  |
 | `NAME=value` alone | – | assigns the string, as `NAME = v` would there (`x=3` gives `"3"`); with a pipe, `&` or a redirection it is an error | bash | #209 |
 | temporary change | `with @.env.swap(FOO=1):` | `with @.env.swap(FOO=1):`, same spelling, xoxo's own object (restores the previous values on exit, also after an exception, and removes a name that was unset); `__xonsh__.env.swap(…)` still happens to work (Xonsh links `__xonsh__` into builtins; undocumented) | runtime | #119 |
 

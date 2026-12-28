@@ -85,61 +85,198 @@ del $EDITOR
 true
 
 # in a word the hint reads the value
-$FOO = [1, 2]
+EDITOR = [1, 2]
 try:
-    $ echo $FOO
+    $ echo $EDITOR
 except Exception as error:
     print(error)
-#> $FOO: a list has no text form here
-#> hint: `@(FOO)`
+#> $EDITOR: a list has no text form here
+#> hint: `@(EDITOR)`
 
-FOO = 0
-$FOO = [1, 2]
+EDITOR = [1, 2]
 try:
-    $ echo "${FOO:-d}"
+    $ echo "${EDITOR:-d}"
 except Exception as error:
     print(error)
-#> $FOO: a list has no text form here
-#> hint: `@(FOO)`
+#> $EDITOR: a list has no text form here
+#> hint: `@(EDITOR)`
 
 # those hints work where no child gets the variable
-$FOO = [1, 2]
-FOO=3 echo @($FOO)
+EDITOR = [1, 2]
+EDITOR=3 echo @($EDITOR)
 #> 1 2
 
-FOO = 0
-$FOO = [1, 2]
-FOO=3 echo @(FOO)
+EDITOR = [1, 2]
+EDITOR=3 echo @(EDITOR)
 #> 1 2
 
-$FOO = ["/"]
-cd @($FOO)
+EDITOR = ["/"]
+cd @($EDITOR)
 @ print(__import__("os").getcwd())
 #> /
 
 # else the command then says what to do
-$FOO = [1, 2]
+EDITOR = [1, 2]
 try:
-    $ echo @($FOO)
+    $ echo @($EDITOR)
 except Exception as error:
     print(error)
-#> $FOO: a list has no text form; a command cannot receive it
-#> hint: `del $FOO`, or another name for the value
-
-$FOO = [1, 2]
-del $FOO
-echo ok
-#> ok
-
-# also for a variable that is no global
-$FOO = [1, 2]
-true
-#? 1
+#> $EDITOR: a list has no text form; a command cannot receive it
+#> hint: `del $EDITOR`, or another name for the value
 
 # a command that sets the name itself does not receive the other value
-$FOO = [1, 2]
-FOO=3 printenv FOO
+EDITOR = [1, 2]
+EDITOR=3 printenv EDITOR
 #> 3
+
+# a value with no text form is refused where it is written to the environment
+try:
+    $X = [1]
+except Exception as error:
+    print(error)
+#> $X: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+try:
+    for $X in [[1]]: pass
+except Exception as error:
+    print(error)
+#> $X: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+class R:
+    def __radd__(self, other): return [other]
+$X = "a"
+try:
+    $X += R()
+except Exception as error:
+    print(error)
+#> $X: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+def f(): $X = [1]
+try:
+    f()
+except Exception as error:
+    print(error)
+#> $X: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+def f():
+    x = 1
+    $x = [2]
+try:
+    f()
+except Exception as error:
+    print(error)
+#> $x: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+try:
+    $ ( $X = [1] )
+except Exception as error:
+    print(error)
+#> $X: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+try:
+    @.env["X"] = [1]
+except Exception as error:
+    print(error)
+#> $X: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+try:
+    @.env.update(X=[1])
+except Exception as error:
+    print(error)
+#> $X: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+try:
+    with @.env.swap(X=[1]): print("entered")
+except Exception as error:
+    print(error)
+#> $X: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+x = [1]
+try:
+    export x
+except Exception as error:
+    print(error)
+#> $x: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+x = [1]
+try:
+    $ ( export x; echo "exported" )
+except Exception as error:
+    print(error)
+#> $x: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+def f(x): export x
+try:
+    f([1])
+except Exception as error:
+    print(error)
+#> $x: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+def f():
+    local -x x = [1]
+try:
+    f()
+except Exception as error:
+    print(error)
+#> $x: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+printf 'y = [1]\nexport y\n' > lib.xo
+$ source lib.xo
+#? 1
+
+from zoneinfo import ZoneInfo
+try:
+    TZ = ZoneInfo("Europe/Paris")
+except Exception as error:
+    print(error)
+#> $TZ: a ZoneInfo has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+try:
+    HOME = [1]
+except Exception as error:
+    print(error)
+#> $HOME: a list has no text form; an environment variable needs one
+#> hint: `str(…)`, or another name for the value
+
+# …and the variable keeps its value
+from zoneinfo import ZoneInfo
+$TZ = "UTC"
+try:
+    $TZ = ZoneInfo("Europe/Paris")
+except Exception:
+    pass
+printenv TZ
+#> UTC
+
+# accepted: None, text, numbers, truth values, paths, and the names that Xonsh types
+import pathlib
+$A = None
+$B = 1.5
+$C = True
+$D = pathlib.Path("/d")
+$MYDIRS = ["/a", "/b"]
+$PROMPT = lambda: "p"
+printenv B C D MYDIRS
+printenv A || echo unset
+#> 1.5
+#> True
+#> /d
+#> /a:/b
+#> unset
 
 # a number, a truth value and a path have one
 import pathlib
@@ -384,14 +521,6 @@ except Exception as error:
     print(error)
 #> $n: a list has no text form here
 #> hint: `@(n)`
-
-$dir = [1]
-try:
-    $ echo $dir
-except Exception as error:
-    print(error)
-#> $dir: a list has no text form here
-#> hint: `@($dir)`
 
 # a local read before it is assigned: Python's error
 def f():

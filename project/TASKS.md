@@ -33,7 +33,7 @@ M73, T74, T75, M76 and M77 are done and reviewed; their tasks: `git show 9693d33
 
 Six loose tasks, each one session, in any order. Each was tried in a prototype on 2026-12-28, with the results that the **Tried** lines give. Decisions 213 and 214 have the options.
 
-## [ ] T78 A value with no text form is refused when it is assigned
+## [x] T78 A value with no text form is refused when it is assigned
 
 - **Concern**: `TZ = ZoneInfo("Europe/Paris")`, common Python, is accepted, then the prompt, the right prompt and every command fail until `del $TZ`. The error must come at the assignment, and leave the variable as it was.
 - **What the user gets**:

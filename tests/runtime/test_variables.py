@@ -262,6 +262,9 @@ class Store:
     def __init__(self, **values: object) -> None:
         self.global_env: Mapping[str, object] = values
 
+    def check_env(self, name: str, value: object) -> None:
+        pass
+
     def env_overridden(self, name: str) -> bool:
         return False
 

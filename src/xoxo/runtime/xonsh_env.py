@@ -9,7 +9,6 @@
 Reserved to the backend, which imports it for its effect.
 """
 
-import builtins
 import os
 import threading
 from collections.abc import (
@@ -28,7 +27,15 @@ from xoxo.runtime.sourced import source_namespace
 from xoxo.runtime.types import ExpansionError
 from xoxo.syntax.shell_names import is_process_name
 
-__all__ = ["as_typed", "bind", "check_texts", "detyped_value", "install", "text_of"]
+__all__ = [
+    "as_typed",
+    "bind",
+    "check_text",
+    "check_texts",
+    "detyped_value",
+    "install",
+    "text_of",
+]
 
 
 # --- the layers and the session's globals ------------------------------------------
@@ -353,14 +360,23 @@ def _converted(env: Env, name: str, value: object) -> str | None:
         raise _NoText from None
 
 
-def text_of(env: Env, name: str, value: object, hint: str | None = None) -> str | None:
+def check_text(env: Env, name: str, value: object) -> None:
+    """The ``ExpansionError`` of writing ``value`` to the variable ``name``, if it has
+    no text form. Nothing is converted: it runs at each write."""
+    if value is None or isinstance(value, _PLAIN) or _var_of(env, name) is not None:
+        return
+    where = "; an environment variable needs one"
+    raise _no_text(name, value, where, "`str(…)`, or another name for the value")
+
+
+def text_of(env: Env, name: str, value: object) -> str | None:
     """The text that a word gets for the variable ``name``, which holds ``value``;
-    None when a child process would not get it. ``ExpansionError``, with ``hint``
-    (`@(name)`, which reads the value as it is), when it has no text."""
+    None when a child process would not get it. ``ExpansionError`` when it has no
+    text; its hint, `@(name)`, reads the value as it is."""
     try:
         return _converted(env, name, value)
     except _NoText:
-        raise _no_text(name, value, " here", hint or f"`@({name})`") from None
+        raise _no_text(name, value, " here", f"`@({name})`") from None
 
 
 def _text(env: Env, key: str, value: object) -> str | None:
@@ -458,21 +474,12 @@ def detyped_value(env: Env, name: str) -> str | None:
     the one variable: ``ExpansionError`` when its value has no text."""
     for overlay in reversed(env._overlay_stack):
         if name in overlay:
-            return _read(env, name, overlay[name])
+            return text_of(env, name, overlay[name])
     try:
         value = env._d[name]
     except KeyError:
         return None
-    return _read(env, name, value)
-
-
-def _read(env: Env, name: str, value: object) -> str | None:
-    """``text_of`` for a variable of the environment: a builtin's name (`dir`) does
-    not reach it, `@($name)` does."""
-    bound = _BOUND
-    known = bound is not None and name in bound.session.namespace
-    hint = f"`@(${name})`" if not known and hasattr(builtins, name) else None
-    return text_of(env, name, value, hint)
+    return text_of(env, name, value)
 
 
 def _ctx(xsh: XonshSession) -> Any:

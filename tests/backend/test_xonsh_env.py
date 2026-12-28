@@ -14,10 +14,10 @@ from xonsh.built_ins import XSH
 from xonsh.environ import Env, VarPattern
 
 from tests.syntax.test_scanner_perf import p99_ms
-from xoxo.runtime.types import Command, Redirect
+from xoxo.runtime.types import Command, ExpansionError, Redirect
 from xoxo.runtime.variables import Layer, Variables, pushed
 from xoxo.runtime.xonsh_backend import XonshBackend
-from xoxo.runtime.xonsh_env import bind  # and the patch
+from xoxo.runtime.xonsh_env import bind, check_texts  # and the patch
 
 
 def test_a_users_pattern_types_a_variable() -> None:
@@ -125,6 +125,12 @@ def test_a_value_a_child_cannot_get_hides_the_one_under_it(env: Env) -> None:
             assert NAME not in env.detype()
     finally:
         env.deregister("XOXO_LAYERED")
+
+
+def test_a_value_with_no_text_that_xonsh_code_wrote_is_reported(env: Env) -> None:
+    env[NAME] = [1]
+    with pytest.raises(ExpansionError, match="a command cannot receive it"):
+        check_texts(env)
 
 
 def test_a_commands_assignment_wins_over_an_export_and_nothing_stays(

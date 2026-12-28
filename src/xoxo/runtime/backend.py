@@ -111,9 +111,14 @@ class Backend(Protocol):
         then what was there before."""
         ...
 
+    def check_env(self, name: str, value: object) -> None:
+        """``ExpansionError`` when ``value``, to be written to the variable ``name``,
+        has no text form."""
+        ...
+
     def env_typed(self, name: str, value: object) -> object:
         """``value`` as the environment types the variable ``name``: itself for a name
-        without a type."""
+        without a type. ``check_env`` first."""
         ...
 
     def env_str(self, name: str) -> str | None:

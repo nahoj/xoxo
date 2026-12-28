@@ -784,8 +784,9 @@ A command receives each variable as text:
 - else a string, number, truth value or path: as `str()` gives it
 - `None`: not at all
 - anything else (a function, a list) is an error:
-  - in a word that reads it, `$x: a list has no text form here`; `@(x)` gives the value as it is;
-  - when a command starts, whether or not the command uses it, for a variable that commands receive: `$x: a list has no text form; a command cannot receive it`
+  - when it is assigned to the environment (`$x = v`, `export x`, `@.env.swap(…)`, a shell or process name such as `TZ = …`, etc.), which leaves the variable as it was: `$x: a list has no text form; an environment variable needs one`
+  - in a word that reads it, `$x: a list has no text form here`; `@(x)` gives the value as it is
+  - when a command starts, whether or not the command uses it, for a global that is a variable by its name (`EDITOR = [1]` where `EDITOR` was inherited): `$x: a list has no text form; a command cannot receive it`
 
 #### Exported locals
 

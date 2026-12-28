@@ -277,6 +277,9 @@ class FakeBackend:
                 else:
                     self.env[name] = value
 
+    def check_env(self, name: str, value: object) -> None:
+        pass
+
     def env_typed(self, name: str, value: object) -> object:
         return value
 

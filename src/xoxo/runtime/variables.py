@@ -584,6 +584,8 @@ class Store(Protocol):
 
     def env_overridden(self, name: str) -> bool: ...
 
+    def check_env(self, name: str, value: object) -> None: ...
+
     def env_str(self, name: str) -> str | None: ...
 
     def env_text(self, name: str, value: object) -> str | None: ...
@@ -665,6 +667,7 @@ class Variables(MutableMapping[str, object]):
         return self._unexported(name) or name in self.store.env
 
     def __setitem__(self, name: str, value: object) -> None:
+        self.store.check_env(name, value)
         self.store.env[name] = value
 
     def __delitem__(self, name: str) -> None:
@@ -751,14 +754,20 @@ class Variables(MutableMapping[str, object]):
         files = sourced()
         if local is not None:
             if files is None or name not in files.assigned:  # else it is the variable
-                write(name, copied(local()))
+                value = local()
+                self.store.check_env(name, value)
+                write(name, copied(value))
         elif own and (body := local_cell(name)) is not None:
+            if (value := value_of(body)) is not DELETED:
+                self.store.check_env(name, value)
             own.cells[name] = body
             own.originals.pop(name, None)
             count(own)
         elif files is not None and files.binds(name):
+            self.store.check_env(name, files[name])
             files.flagged.add(name)
         elif not _private(name) and name in self.namespace:
+            self.store.check_env(name, self.namespace[name])
             if own:
                 write(name, copied(self.namespace[name]))
             else:

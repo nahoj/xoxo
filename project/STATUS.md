@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- Planned: T78 to T83, from the first four notes of "To plan"; nothing in them waits for an answer. The two notes left there (jobs without a pid; `local -x PATH="$PATH:/x"`) are for a following unit.
+- T78 is done, not reviewed; T79 to T83 are next; nothing in them waits for an answer. The two notes left in "To plan" (jobs without a pid; `local -x PATH="$PATH:/x"`) are for a following unit.
 - **Choices**: `TZ = ZoneInfo(…)` is refused at the assignment, but `EDITOR = [1]`, a global that is a variable by its name alone, still only when a command starts (decision 213); a sourced file's function that reads `__file__` later gets its caller's (decision 214); accepted codes are `r.check_returncode(ok=(0, 1))`, which returns nothing (T80).
 - **Polish candidates**: three taken (T81 to T83). The others stay in `backlog/agent-proposed.md`: rare, or set aside there for their cost.
 - **Question** (T78, blocks nothing): is the late error for `EDITOR = [1]` enough? Decision 213 has the options.
