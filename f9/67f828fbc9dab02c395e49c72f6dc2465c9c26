@@ -1,0 +1,37 @@
+docs/builtin_unix_commands.md
+  s_45a5ed25bd3857::t_7b766c316eb755 219
+docs/language/tour.md
+  s_45a5ed25bd3857::t_30b88e160e48c9 460
+project/TASKS.md
+  s_45a5ed25bd3857::t_7fdce45eee3f63 66
+src/xoxo/interpreter/builtins/source.py
+  s_45a5ed25bd3857::t_b530133fb88c68 178-180
+src/xoxo/interpreter/execute.py
+  s_45a5ed25bd3857::t_c10b2426861660 8-9,31-36,44-45,49-53,68-83,138
+src/xoxo/interpreter/startup.py
+  s_45a5ed25bd3857::t_6e60d84210286f 107
+tests/e2e/test_scripts.py
+  s_45a5ed25bd3857::t_29cd104ce0643e 1470-1479
+tests/interpreter/test_execute.py
+  s_45a5ed25bd3857::t_a43697c8fbf0f2 368-384
+tests/interpreter/test_sources.py
+  s_45a5ed25bd3857::t_6025b57bbef210 418-451
+tests/interpreter/test_startup.py
+  s_45a5ed25bd3857::t_654371c1de0c00 233-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f967f828fbc9dab02c395e49c72f6dc2465c9c26",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
