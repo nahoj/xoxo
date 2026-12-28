@@ -69,7 +69,8 @@ def closers_to_delete(buffer: Buffer) -> int:
     """How many closers Backspace deletes with the opener before the cursor: 1 in an
     empty pair, ``(|)``, ``"|"``; 3 in an empty triple-quoted string, after which two
     quotes are left, as before the third was typed. Only the closer of the construct
-    that the opener opened counts: not a ``)`` after ``"(``."""
+    that the opener opened counts: not a ``)`` after ``"(``. In ``[[|]]``, 1: the ``]``
+    that came with the second ``[``."""
     before = buffer.document.text_before_cursor
     after = buffer.document.text_after_cursor
     if before[-1:] not in PAIRS or after[:1] not in PAIRS.values():
@@ -77,6 +78,8 @@ def closers_to_delete(buffer: Buffer) -> int:
     closer = _pair_state(before).closer
     if closer is None or not after.startswith(closer):
         return 0
+    if closer == "]]":  # not for a later opener in the test: `[[ $a == [|]]`
+        return 1 if _pair_state(before[:-1]).closer == "]" else 0
     return len(closer)
 
 
@@ -127,7 +130,8 @@ def handle_opener(buffer: Buffer, char: str) -> None:
     prefix: ``f"``). In a string or a comment it is inserted as typed, except that the
     quote that closes the string moves over it when it follows the cursor. A quote
     typed after two of them opens a triple-quoted string and inserts its three
-    closing quotes."""
+    closing quotes. A ``[`` that makes the pair ``[|]`` a ``[[`` test brings a second
+    ``]``."""
     document = buffer.document
     before = document.text_before_cursor
     after = document.text_after_cursor
@@ -147,6 +151,15 @@ def handle_opener(buffer: Buffer, char: str) -> None:
     ):
         buffer.insert_text(char)
         buffer.insert_text(char * 3, move_cursor=False)
+        return
+    if (
+        char == "["
+        and state.closer == "]"
+        and _pair_state(before + char).closer == "]]"
+    ):
+        buffer.insert_text(char)
+        if after.startswith("]"):
+            buffer.insert_text("]", move_cursor=False)
         return
     free_after = document.is_cursor_at_the_end_of_line or after[:1] in " \t)]}"
     if quote and free_after and before[-1:] not in ("", " ", "\t", "(", "[", "{"):
@@ -245,8 +258,16 @@ def handle_closer(buffer: Buffer, char: str, autopair: bool = False) -> None:
     of the opener it closes: the line's blanks become the opener line's
     own, margin included. With ``autopair``, when it closes the innermost open
     construct and follows the cursor, it moves over it (also at the start of the next
-    line from a line of blanks). Anywhere else it is inserted as typed."""
-    if autopair and _pair_state(buffer.document.text_before_cursor).closer == char:
+    line from a line of blanks). Each ``]`` of the ``]]`` that ends a ``[[`` test moves
+    over one that follows the cursor, when a blank precedes the ``]]``. Anywhere else it
+    is inserted as typed."""
+    closer = (
+        _pair_state(buffer.document.text_before_cursor).closer if autopair else None
+    )
+    if closer == "]]" and char == "]" and _in_the_end_of_a_test(buffer):
+        buffer.cursor_position += 1
+        return
+    if closer == char:
         if buffer.document.current_char == char:
             buffer.cursor_position += 1
             return
@@ -265,6 +286,16 @@ def handle_closer(buffer: Buffer, char: str, autopair: bool = False) -> None:
             buffer.delete_before_cursor(end - start)
             buffer.insert_text(margin + indent)
     buffer.insert_text(char)
+
+
+def _in_the_end_of_a_test(buffer: Buffer) -> bool:
+    """Whether the cursor is before a ``]`` of a ``]]`` that follows a blank: ``x |]]``
+    or ``x ]|]``. Not in ``[[ $a == [ab|]]``."""
+    before = buffer.document.text_before_cursor
+    after = buffer.document.text_after_cursor
+    if before[-1:] in (" ", "\t"):
+        return after.startswith("]]")
+    return before[-2:] in (" ]", "\t]") and after.startswith("]")
 
 
 def _step_over_the_next_line(buffer: Buffer, char: str) -> bool:

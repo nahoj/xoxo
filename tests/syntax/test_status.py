@@ -371,6 +371,9 @@ PAIR_STATES = [
     ("x = f'", True, "'", 4),  # the prefix is part of the string
     ('x = """a', True, '"""', 4),
     ("ls # c (", True, None, None),
+    ("[[ -n x", False, "]]", None),
+    ("[[ $(ls", False, ")", None),
+    ("echo [[a", False, "]", None),  # brackets of a U word
 ]
 
 

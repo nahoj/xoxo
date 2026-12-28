@@ -117,7 +117,7 @@ Six loose tasks, each one session, in any order. Each was tried in a prototype o
 - **Checks**: `-m perf` (a budgeted path).
 - **Files**: `completion/{analyze_p,shadow}.py`, tests.
 
-## [ ] T83 Autopairing of `[[`
+## [x] T83 Autopairing of `[[`
 
 - **Concern**: typing `[[ -n $x ]]` at the prompt leaves a `]` at the end, so the input is an error. The first `[` inserts its `]`, the second does not, and no typed `]` moves over it.
 - **What the user gets** (`¦` is the cursor): `[¦]`, then `[` gives `[[¦]]`. Each `]` of a `]]` typed after a blank moves over one. Backspace in `[[¦]]` gives `[¦]`, then nothing.

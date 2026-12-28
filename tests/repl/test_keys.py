@@ -10,6 +10,7 @@ from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
 
 from xoxo.repl.keys import (
+    PAIRS,
     SHIFT_ENTER,
     _Question,
     closers_to_delete,
@@ -207,6 +208,10 @@ OPENERS = [
     ("x = [|1, 2]]", "[", "x = [[|1, 2]]"),
     ("f(|)", "(", "f((|))"),  # the closer is the outer one's
     ("x = [|]", "[", "x = [[|]]"),
+    ("[|]", "[", "[[|]]"),  # a test
+    ("ls && [|]", "[", "ls && [[|]]"),
+    ("[|", "[", "[[|"),  # no `]` to double
+    ("[[ $a == |]]", "[", "[[ $a == [|]]"),
 ]
 
 
@@ -226,6 +231,10 @@ def test_opener(text: str, char: str, after: str) -> None:
         ("[x|)", ")", "[x)|)"),  # not the closer of `[`: inserted
         ('x = "(|)"', ")", 'x = "()|)"'),  # in a string: inserted
         ("echo {a|}", "}", "echo {a}|"),
+        ("[[ -n x |]]", "]", "[[ -n x ]|]"),
+        ("[[ -n x ]|]", "]", "[[ -n x ]]|"),
+        ("[[ $a == [ab|]]", "]", "[[ $a == [ab]|]]"),  # no blank before: inserted
+        ("[[ -n x|]]", "]", "[[ -n x]|]]"),
     ],
 )
 def test_closer_steps_over_the_same_closer(text: str, char: str, after: str) -> None:
@@ -324,10 +333,40 @@ def test_enter_in_an_empty_triple_quoted_string_is_a_newline() -> None:
         ('"""|"""', 3),
         ("(|", 0),
         ("a|)", 0),
+        ("[[|]]", 1),
+        ("[[ $a == [|]]", 0),
+        ("[[|]", 0),
     ],
 )
 def test_backspace_deletes_the_closers_of_an_empty_pair(text: str, count: int) -> None:
     assert closers_to_delete(at_cursor(text)) == count
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[[ -n $x ]]",
+        "[[ $a == [ab] ]]",
+        "[[ ( -f x ) ]]",
+        "[[ $a =~ ^[0-9]+$ ]]",
+        "[[ $(ls) ]]",
+        "ls && [[ -f x ]]",
+        "if $ [[ -f x ]]: pass",
+        "[ -n x ]",
+        "x = [[1, 2], [3]]",
+        "echo [[a]]",
+    ],
+)
+def test_a_text_typed_key_by_key_is_the_text(text: str) -> None:
+    buffer = Buffer()
+    for char in text:
+        if char in PAIRS:
+            handle_opener(buffer, char)
+        elif char in ")]}":
+            handle_closer(buffer, char, autopair=True)
+        else:
+            buffer.insert_text(char)
+    assert marked(buffer) == text + "|"
 
 
 @pytest.mark.parametrize(

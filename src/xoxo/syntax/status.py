@@ -258,13 +258,16 @@ def pair_state(text: str) -> PairState:
 
 def _bracket_closer(frame: Frame) -> str | None:
     """The closer of ``frame``'s innermost bracket: its own, or that of the last
-    bracket of a U word it holds; None for a frame that no bracket closes."""
+    bracket of a U word it holds, `]]` for a `[[` test; None for a frame that no bracket
+    closes."""
     if isinstance(frame, PBracketFrame):
         return frame.closer
     if frame.kind is FrameKind.P_FFIELD:
         return "}"
     if isinstance(frame, UListFrame) and frame.brackets:
         return _BRACKET_CLOSER[frame.brackets[-1][0]]
+    if frame.opener is Tok.TEST_OPEN:
+        return "]]"
     if frame.opener is not None:
         return _CLOSER_OF.get(frame.opener)
     return None
