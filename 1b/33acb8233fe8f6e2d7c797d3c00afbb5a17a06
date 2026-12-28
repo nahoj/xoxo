@@ -1,0 +1,25 @@
+.claude/workflows/xoxo-milestones.js
+  s_45a5ed25bd3857::t_7745018a9fedb4 8,20,26,43,45-48,96-97,110,118,120,137,141,232,235,253,256-257,267-269,276-288,292-294,296,298,301-311,451-452,491,569-570,575,579-581,583-585,587
+.gitignore
+  s_45a5ed25bd3857::t_88dfc9273f89c6 11
+tests/test_inbox.py
+  s_45a5ed25bd3857::t_2059ec50509055 1-94
+tools/inbox.py
+  s_45a5ed25bd3857::t_717fa4718b2a05 1-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b33acb8233fe8f6e2d7c797d3c00afbb5a17a06",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
