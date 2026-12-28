@@ -402,3 +402,39 @@ async def one(): return 1
 async def main(): return 1 |> add(await one())
 @ print(asyncio.run(main()))
 #> 2
+
+# `(yield …)` takes no guard: the `Yield` node keeps the group apart
+
+a = (yield x |> f)
+#=
+a = yield f(x)
+
+a = (yield from x |> f)
+#=
+a = yield from f(x)
+
+a = (yield x |> f) |> g
+#=
+a = g((yield f(x)))
+
+a = [(yield x |> f), 1]
+#=
+a = [(yield f(x)), 1]
+
+a = (yield
+     x |> f)
+#=
+a = yield f(x)
+
+# a name that starts with `yield` keeps its guard
+a = (yield_ |> f) |> g
+#=
+a = g(f(yield_))
+
+def gen(): got = (yield "ab" |> str.upper); print(got)
+g = gen()
+print(next(g))
+try: g.send((yield_ := "sent"))
+except StopIteration: pass
+#> AB
+#> sent

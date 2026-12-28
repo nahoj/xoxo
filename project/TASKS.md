@@ -100,7 +100,7 @@ Six loose tasks, each one session, in any order. Each was tried in a prototype o
 - **Done**: the rows pass, and `tests/test_docs.py`.
 - **Files**: `runtime/types.py`, cases, docs.
 
-## [ ] T81 `yield` in parentheses with a value pipe
+## [x] T81 `yield` in parentheses with a value pipe
 
 - **Concern**: `a = (yield x |> f)` is "invalid syntax"; `a = yield x |> f` works. The parenthesis becomes `__xoxo_paren__(`, whose argument cannot be a bare `yield`.
 - **Do**: `_guard_indices` (`syntax/parser.py`) leaves out a `(` whose next token is the word `yield` (`yield from` too). It needs no guard: the `Yield` node already keeps the group apart from a chain around it. Say so in its docstring.

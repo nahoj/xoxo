@@ -1518,7 +1518,10 @@ def _reads_stdin(pipeline: UPipeline) -> Redir | None:
 
 def _guard_indices(text: str, tokens: list[Token]) -> frozenset[int]:
     """The tokens of the P `(` that group a value pipe: a bracket whose own depth holds
-    a `|>`, `<|` or `|$`, and that is not the parenthesis of a call."""
+    a `|>`, `<|` or `|$`, and that is not the parenthesis of a call.
+
+    Nor one that starts with `yield`, which Python refuses as an argument: the `Yield`
+    node keeps such a group apart from a chain around it."""
     guards: set[int] = set()
     open_brackets: list[tuple[int, bool]] = []  # (index, holds a pipe)
     for index, token in enumerate(tokens):
@@ -1529,6 +1532,8 @@ def _guard_indices(text: str, tokens: list[Token]) -> frozenset[int]:
                 opened, holds = open_brackets.pop()
                 first = tokens[opened]
                 grouping = first.kind is Tok.PY_OPEN and text[first.start] == "("
+                word = tokens[opened + 1]  # there is one: the closer at the latest
+                grouping = grouping and text[word.start : word.end] != "yield"
                 if holds and grouping and not _is_call(text, tokens, opened):
                     guards.add(opened)
         elif token.kind in _VALUE_PIPES and open_brackets:
