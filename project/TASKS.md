@@ -99,6 +99,25 @@ After T84.
 - **Done**: the rows pass; `help disown` shows the new section.
 - **Files**: `interpreter/builtins/{__init__,jobs}.py`, `runtime/{backend,xonsh_backend,xonsh_builtins}.py`, `tests/fakes.py`, tests, docs, decision 115.
 
+## Review fixes: T84, T85
+
+R1 to R3 were tried together in a prototype by hand (2026-12-28), with the results given here; the suite was not run on it.
+
+- [ ] R1 `jobs` and `bg` see a job that was stopped by anything but ^Z, and `bg` only continues
+  - What: after `sleep 44 &` then `kill -STOP`, or `cat &` (stopped by SIGTTIN), `jobs` says `Running`, and since T84 `bg` answers `already in background` and leaves it stopped. Then `bg` on any stopped job goes through xonsh's `resume_job`, which gives the job the terminal and ends its pipeline: hence a stray `Stopped` line (`[1]+  Stopped …` for a `&` job, whose end is then never reported), and a prompt that comes back only at the end of the job for `( sh -c 'sleep 3; echo fini' ) | cat`, ^Z, `bg`.
+  - Where:
+    - `runtime/xonsh_jobtable.py`, `job_state`: also `Stopped` when `os.waitid(os.P_PID, pid, os.WSTOPPED | os.WNOHANG | os.WNOWAIT)` gives something for one of the job's `pids` (`ChildProcessError`: no). `WNOWAIT` leaves the event to xonsh. `XonshBackend.stopped_jobs` counts with `job_state`.
+    - `runtime/xonsh_builtins.py`, `resume_job`, in the background: no call to xonsh's `resume_job`. For each of the pipeline's `procs`, `suspended = False` and `signal = None`; `pipeline.suspended = False`; `job["bg"] = True`; `xonsh_jobs._continue(job)`; 0. The job also goes first in the task queue, as xonsh does today.
+  - Proof: a backend row, `sleep` stopped with `SIGSTOP`: `jobs` says `Stopped`, `bg` prints `[1]+ sleep … &`, `jobs` says `Running`. `tests/e2e/test_pty.py`: `sleep N`, ^Z, `bg`: no `Stopped` after the `[1]+ sleep N &` line, and `jobs` says `Running`; the same with `sleep N &`, `SIGSTOP`, `bg`, then `Done` once it ends; the `… | cat` example gets its prompt before `fini`. Each fails today.
+- [ ] R2 A thread job that caught a ^C still goes on after ^Z
+  - What: with `f` a function alias `while True: try: $ sleep 7`, `except KeyboardInterrupt: $ echo caught`: `f &`, `fg`, ^C (`caught`), ^Z. The job dies with `sleep 7: exit status 148`. `ThreadProcs.interrupt_threads` takes the thread out of `_threads`, so `order()` no longer gives the job's negative order and `in_job_thread` is false.
+  - Where: `runtime/xonsh_jobtable.py`, `ThreadProcs`: `interruptible` also sets the order in a `threading.local`, deleted in its `finally`; `order()` reads that one. `_threads` only says which threads `interrupt` may still take.
+  - Proof: a pty row with this scenario: after ^Z, `[1]+ f &`, and `jobs` says `Running`. Fails today.
+- [ ] R3 ^Z under `fg` sets a flag instead of raising
+  - What: a second ^Z that arrives while the first is handled, or while `_ctrl_z` puts things back, raises `_Suspended` out of `wait_for_threads`.
+  - Where: `runtime/xonsh_jobtable.py`: the handler of `_ctrl_z` records the key; what `_ctrl_z` gives returns whether it was pressed; `wait_for_threads` checks it at each turn (`_TURN` is 50 ms), then sends `SIGCONT` and leaves with `STOPPED`. `_Suspended` goes.
+  - Proof: the existing ^Z rows pass (loop under load: Conventions, Flaky tests).
+
 ## [ ] T86 In a subshell, a name has its outside value until it is assigned
 
 - **Concern**: `( P=$P:/x; cmd )`, common shell, raises `UnboundLocalError`: a name that the body assigns is new from the body's start (Python's rule for functions). But a subshell stands for a copy of the shell, not for a function.

@@ -53,8 +53,8 @@ def spawn_on_a_pty(
             sys.executable,
         ]
         try:
-            pid = os.posix_spawn(
-                "/bin/sh", script, env, file_actions=actions, setsid=True
+            pid = os.posix_spawnp(
+                script[0], script, env, file_actions=actions, setsid=True
             )
         except (
             NotImplementedError

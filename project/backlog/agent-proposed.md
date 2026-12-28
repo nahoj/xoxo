@@ -13,8 +13,8 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 - **The shadow's copy of the clause rule**: `completion.shadow._starts_clause` finds a same-line clause again from the token text, because the analysis drops the scanner's zero-width statement markers; passing the statement starts to the shadow would remove the copy.
 
 - **Errors importable from `xoxo`** (found planning M77; a public name, so for the PO): `from xoxo import …` gives `CommandError`, not the other errors that a user's code may catch: `ExpansionError` (unset variable, no glob match), its subclass `RedirectError`, `NotCapturedError`. Today: `from xoxo.runtime.types import ExpansionError`. Options: export the three; `ExpansionError` alone (it catches `RedirectError`, and `AttributeError` catches `NotCapturedError`); nothing. Preferred: `ExpansionError` alone. Then an entry in the API page (`tools/gen_api.py`, T77.1).
-- **`bg` after `kill -STOP`** (T84): a job stopped by anything but the terminal's ^Z stays `Running` in Xonsh's table, so `bg` now says `already in background` and sends no `SIGCONT`; bash continues it. Option: `bg` sends `SIGCONT` whatever the state.
-- **`Stopped` after `bg`** (found in T84, there before): at a real prompt, `sleep 30`, ^Z, `bg` prints `[1]+ sleep 30 &` then a line `Stopped`, while the job runs.
+- **^Z on a pipeline whose last stage is a thread** (found reviewing T84): `sleep 3 | f` prints xonsh's "Process … was suspended …" and keeps the terminal; under `fg`, `sleep 1 | f &` ignores ^Z once its processes have ended. `disown` of such a job does not warn that leaving xoxo waits for `f` (`JobRow.thread` is only for a job with no process).
+- **^Z in a script** (found reviewing T84, there before): `xoxo s.xo` cannot be suspended, as xonsh ignores `SIGTSTP`; its command stops, and the script fails with `sleep 7: exit status 20`. bash stops with its command.
 
 ## Polish candidates
 
