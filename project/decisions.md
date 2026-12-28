@@ -48,9 +48,9 @@ Why: PEP 701 lexing matches `ast.parse` on both versions.
 
 Options: `&` after any list (the subshell says where the job starts); `fg` that waits for a thread job (^C could not interrupt the wait, and ^Z cannot stop the thread).
 
-## 26. `await`, `yield` in a function side or a body
+## 26. `await`, `yield` in a body
 
-Compile error, except in a `{ … }` that is a whole statement, which is part of the code around it (decision 208). `:=` is legal in a body, where it binds by the rule of what holds it, and still an error in a value pipe's function side.
+Compile error, except in a `{ … }` that is a whole statement, which is part of the code around it (decision 208). `:=` is legal in a body, where it binds by the rule of what holds it.
 
 Why: lambdas would misbehave silently.
 
@@ -158,9 +158,11 @@ A builtin of `define_builtin` or `define_source` that is alone in a whole pipeli
 
 Why: Xonsh's pipeline costs about 2 ms per command for a callable alias; 300 `alias` lines 0.91 s → 0.26 s.
 
-## 147. The placeholder of a value pipe is `it`
+## 147. The function side of a value pipe has no placeholder
 
-Options: `_` (Coconut's implicit lambdas): it collides with the throwaway variable, `case _:`, gettext and the REPL's last value.
+It is a callable, or starts with `.name`. A lambda names the value: `x => f(x, 1)`, `=> f(_, 1)`. By: the PO (2026-12).
+
+Options: a name that stands for the value and turns the whole stage into a lambda: one more rule to learn next to arrow lambdas.
 
 ## 148. Coconut and Xonsh syntax xoxo does not take
 

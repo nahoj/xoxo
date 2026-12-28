@@ -99,11 +99,10 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ('@ codecs.lookup("utf-8").na', {"codecs": codecs}, {}, {"name"}),
     ("@ x |> f(y).bi", {"f": len, "y": "s"}, {}, set()),  # a stage's base: no crash
     # the input of a value-pipe stage after Python stages (T8.6)
-    ("ls |> .splitlines() |> it[0].st", {}, {}, {"startswith", "strip"}),
     ("if xs |> len |> .bit", {"xs": ["a"]}, {}, {"bit_length", "bit_count"}),
     ("@ s |> str.upper |> .sp", {"s": "x"}, {}, {"split", "splitlines"}),
     ("@ x |$ wc |> .st", {"x": "a"}, {}, {"startswith", "strip"}),
-    ("@ $(ls) |> .split() |> it[0].up", {}, {}, {"upper"}),
+    ("@ $(ls) |> .split() |> x => x[0].up", {}, {}, {"upper"}),
     ("ls |> .splitlines() |> x => x[0].st", {}, {}, {"startswith", "strip"}),
     ("$(ls) |> x => x.split() |> .app", {}, {}, {"append"}),
     ("@ p |> Path |> .parent |> .na", {"p": "x", "Path": Path}, {}, {"name"}),

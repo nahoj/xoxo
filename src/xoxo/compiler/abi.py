@@ -58,7 +58,7 @@ ALIAS_ARGS = "__xoxo_args__"
 # Names that stand for syntax in the text handed to `ast.parse`. Never in the
 # lowered code: the value pipe lowering replaces them.
 PIPE_SENTINELS = {"|>": "__xoxo_vp__", "<|": "__xoxo_lp__", "|$": "__xoxo_up__"}
-IT = "__xoxo_it__"  # `.name` as a function side: the value, `it`, before the dot
+DOTTED = "__xoxo_dot__"  # `.name` as a function side: the value, before the dot
 PAREN = "__xoxo_paren__"  # a grouping bracket that holds a value pipe
 
 METHODS = (

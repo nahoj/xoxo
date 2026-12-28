@@ -7,7 +7,7 @@ The exact rules of the language, for when [the tour](tour.md) is not enough: how
 A xoxo program is a Python program with two additions:
 
 - **Unix stages (U).** A command written in shell syntax (`cmd arg <input`) is an operand of an expression. Evaluating it runs the command; its value is a `Result`.
-- **Operators that chain stages.** Some come from the shell (`|`, `|&`, `&&`, `||`), some are functional (`|>`, `<|`, `|$`). The Python side (P) also gets the placeholder `it` and one-line nested blocks.
+- **Operators that chain stages.** Some come from the shell (`|`, `|&`, `&&`, `||`), some are functional (`|>`, `<|`, `|$`). The Python side (P) also gets arrow lambdas and one-line nested blocks.
 
 Evaluation is eager and goes left to right, as in Python: a command runs when evaluation reaches it. The language waits for it immediately, unless the list ends with `&`.
 
@@ -690,24 +690,20 @@ A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo 
 
 `x |> f` and `f <| x` apply the function side `f` to the value `x`. It is one of:
 
-- an expression that contains a free occurrence of the name `it`
-  - evaluated with `it` bound to the value
 - an expression that starts with `.`
-  - shorthand for `it.…`: `.splitlines()`, `.name`
+  - an attribute or a method of the value: `.name`, `.splitlines()`
 - any other expression
-  - it must evaluate to a callable, which is called with the value
-
-An occurrence of `it` is free when it is not bound inside the function side by a lambda, a comprehension or a nested value pipe, so `x |> (lambda it: it * 2)` calls the lambda with `x`. `it` is bound by the nearest enclosing value pipe; elsewhere it is an ordinary name.
+  - it must evaluate to a callable, which is called with the value; an [arrow lambda](#arrow-lambdas) names it
 
 ```xoxo
 ls -la |> .splitlines() |> len
-curl -s $API/items |> json.loads |> it["items"][:3]
+curl -s $API/items |> json.loads |> d => d["items"][:3]
 jq '.[] | .name' <| json.dumps(rows)
 @ rows |> json.dumps |$ jq '.[] | .name' |> .splitlines()
 ![make -j8 |-e] |> .err.splitlines() |> len
 ```
 
-A P stage stops before a comparison, `not`, `and`, `or`, `if … else` and lambda: `ls |> len > 3` is `(ls |> len) > 3`. A stage that needs one of these is parenthesized: `x |> (it if it else [])`. An [arrow lambda](#arrow-lambdas) is a stage without parentheses, and holds them.
+A P stage stops before a comparison, `not`, `and`, `or`, `if … else` and lambda: `ls |> len > 3` is `(ls |> len) > 3`. A stage that needs one of these is parenthesized: `x |> (f if c else g)`. An [arrow lambda](#arrow-lambdas) is a stage without parentheses, and holds them: `ls |> x => len(x) > 3` compares in the lambda.
 
 All value pipes are at one level and left associative: `jq . <| data |> json.loads` is `(jq . <| data) |> json.loads`. A second `<|` in a chain is an error whose hint is `x |> g |> f`.
 
@@ -895,7 +891,7 @@ Nothing else ends it. `,`, `==`, `and`, `in`, `is`, `>`, `]`, `}` are command te
 ```xoxo
 if $ whoami == "root":      # WRONG: runs `whoami == root`
 if $(whoami) == "root":
-if $ whoami |> it == "root":
+if $ whoami |> u => u == "root":
 ```
 
 So that a Python word is never an argument by mistake, a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) cannot start an unquoted word of a `$ ` command that follows Python code on its line: after a header colon, in a header, as an operand. `if $ echo and True:` and `if a: $ rm x else: y()` are errors; quote the word (`"and"`) or write the command as `![…]`. The word's unquoted start is what counts: `and$(f)` is refused, `android` and `-and` pass. Other keywords stay words (`if a: $ echo for while`), and after `;` the rule does not apply.
@@ -980,7 +976,7 @@ This is the conversion of the left side of `|$` and the right side of `<|`.
 - anything else (`3`, `None`, a path)
   - its `str()`, as a `str`
 
-When the left side of `|$` is a pipeline, the value is its captured stdout. The newline rule makes `ls |> it.upper() |$ wc -l` count every line, as `<<<` does in bash.
+When the left side of `|$` is a pipeline, the value is its captured stdout. The newline rule makes `ls |> x => x.upper() |$ wc -l` count every line, as `<<<` does in bash.
 
 ```xoxo
 @ "hi" |$ cat             # prints hi

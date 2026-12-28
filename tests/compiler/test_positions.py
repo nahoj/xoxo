@@ -78,13 +78,6 @@ def test_a_name_error_in_a_function_side_points_at_the_name() -> None:
     assert failing_position(line) == (1, 1, start, start + len("undefined_f"))
 
 
-def test_a_name_error_in_a_stage_with_it_points_at_the_name() -> None:
-    line = "@ y = 5 |> f(it, undefined_é)"
-    start = len(line[: line.index("undefined_é")].encode())
-    width = len("undefined_é".encode())
-    assert failing_position(f"f = print\n{line}") == (2, 2, start, start + width)
-
-
 @pytest.mark.parametrize(
     "line",
     ["@ y = 'é' |> x => x + undefined_é", "@ y = 'é' |> (x, z=undefined_é) => x"],

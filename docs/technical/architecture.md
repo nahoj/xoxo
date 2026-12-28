@@ -26,7 +26,7 @@ source text ──▶ scanner ──────────▶ tokens + frame s
                                     lowering: for each P region:
                                       rewrite P text (holes, sentinels) ──▶ ast.parse
                                       ──▶ substitute holes with lowered U nodes
-                                      ──▶ value pipes, `it`, lists, checks, display
+                                      ──▶ value pipes, lists, checks, display
                                       ──▶ remap positions to the xoxo source
                                                                           │
                                                                           ▼

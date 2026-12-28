@@ -62,7 +62,7 @@ if $ whoami |> u => u == "root": print("careful")
 
 **How it is built.** One module, `syntax/arrows.py`, reads the tokens and says for each `=>` where its parameters start and its body ends. The parser, the names of the buffer and completion all use it: none finds the bounds itself. The parser turns them into pieces, `compiler/prewrite.py` writes these as `lambda`, and `ast.parse` does the rest. No new AST node, nothing at run time.
 
-### [ ] T76.4 Remove `it`
+### [x] T76.4 Remove `it`
 
 - **Concern**: `compiler/vpipes.py`, `compiler/checks.py`, `completion/`. After this task nothing in the code, the tests or the docs refers to the placeholder.
 - **Do**:

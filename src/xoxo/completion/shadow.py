@@ -15,9 +15,9 @@ or ``list[str]`` when the variable's value is a sequence (``$PATH``), which the 
 reads through ``Sources`` (analysis reads no runtime state). ``Shadow(source, line,
 column, free_names, env)``: ``free_names`` are the plain names the expression reads,
 which the provider declares; ``env`` maps each ``$NAME`` placeholder to its variable.
-In a ``.`` stage (``|> .a.``, read as ``it.a.``), a stage with a free ``it`` or the body
-of a stage lambda that reads its first parameter, the stages before it become
-assignments ``__xoxo_v{k}__`` from the chain's start.
+In a ``.`` stage (``|> .a.``) or the body of a stage lambda that reads its first
+parameter, the stages before it become assignments ``__xoxo_v{k}__`` from the chain's
+start.
 
 When the statement at the cursor follows header colons on its logical line, the shadow
 starts with those headers as indented Python (each from its keyword to its colon; a
@@ -93,15 +93,15 @@ def shadow_of(
     (a keyword, an unbalanced bracket) or it holds what Python cannot read (a value pipe
     inside it, `@(…)`).
 
-    In a stage of a value pipe that is a `.` stage (`x |> f |> .a.`) or has `it` in the
-    primary (`… |> it[0].`), the stages before it are assignments (T8.6)."""
+    In a stage of a value pipe that is a `.` stage (`x |> f |> .a.`) or in the body of
+    a stage lambda, the stages before it are assignments (T8.6)."""
     walk = _Walk(text, tokens)
     if dot >= 1 and tokens[dot - 1].kind in _PIPES:  # `|> .`
         return _stage_shadow(text, cursor, tokens, dot, start=dot, pipe=dot - 1)
     start = walk.primary_start(dot - 1)
     if start is None:
         return NEEDS_INFERENCE
-    if walk.shorthand:  # `|> .a.b().`: the primary is `it.a.b()`
+    if walk.shorthand:  # `|> .a.b().`: from the pipe's value
         return _stage_shadow(text, cursor, tokens, dot, start=start, pipe=start - 1)
     render = _Render(text, tokens)
     expression = render.expression(start, dot, cursor)
@@ -117,10 +117,6 @@ def shadow_of(
         return _stage_shadow(
             text, cursor, tokens, dot, start=start, pipe=pipe, parameter=name
         )
-    if "it" in render.free:
-        pipe = _enclosing_pipe(tokens, text, start)
-        if pipe is not None:
-            return _stage_shadow(text, cursor, tokens, dot, start=start, pipe=pipe)
     return render.shadow([], expression, headers=_headers(render, text, tokens, start))
 
 
@@ -383,11 +379,9 @@ class _Render:
         lines: list[str],
         expression: str,
         *,
-        drop: str = "",
         headers: "_Headers | None" = None,
     ) -> Shadow:
-        """The shadow with ``lines`` (assignments) before the final ``expression``;
-        ``drop`` is a name that is not free (`it`, bound by the pipe). With
+        """The shadow with ``lines`` (assignments) before the final ``expression``. With
         ``headers``, they come first and the rest is one level deeper per header."""
         header: list[str] = []
         before: list[str] = []
@@ -408,9 +402,7 @@ class _Render:
         source = "\n".join([*header, *before, *lines, expression])
         line = source.count("\n") + 1
         column = len(source) - (source.rfind("\n") + 1)
-        free = tuple(
-            dict.fromkeys(n for n in self.free if n != drop and n not in self.bound)
-        )
+        free = tuple(dict.fromkeys(n for n in self.free if n not in self.bound))
         return Shadow(source, line, column, free, tuple(self.env))
 
 
@@ -589,7 +581,7 @@ def _render_header(
     keyword_part = render.range(start, first)
     if stages is None or keyword_part is None:
         return None
-    return stages[:-1], f"{keyword_part} __xoxo_v{len(chain)}__:"
+    return stages, f"{keyword_part} __xoxo_v{len(chain)}__:"
 
 
 _SCOPES = (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
@@ -601,9 +593,7 @@ def _bound_names(tree: ast.AST) -> frozenset[str]:
     comprehension binds in the enclosing scope (PEP 572)."""
     names: set[str] = set()
     _collect(tree, names, comprehension=False)
-    return frozenset(
-        n for n in names if n and n != "it" and not n.startswith("__xoxo_")
-    )
+    return frozenset(n for n in names if n and not n.startswith("__xoxo_"))
 
 
 def _collect(node: ast.AST, names: set[str], *, comprehension: bool) -> None:
@@ -672,25 +662,6 @@ def _leftward(tokens: list[Token], found: list[Arrow], origin: int) -> Iterator[
         j -= 1
 
 
-def _enclosing_pipe(tokens: list[Token], text: str, start: int) -> int | None:
-    """The `|>` that binds `it` at ``tokens[start]``: the nearest one to its left at its
-    own level of brackets, leaving the brackets that hold it, and stopping at a boundary
-    of the expression."""
-    level = 0
-    for j in _leftward(tokens, arrows(text, tokens), start):
-        kind = tokens[j].kind
-        if kind in _CLOSERS:
-            level += 1
-        elif kind in _OPENERS:
-            level = max(0, level - 1)  # leaving the brackets that hold `it` is fine
-        elif level == 0:
-            if kind in _PIPES:
-                return j if kind is Tok.VPIPE else None
-            if _is_boundary(tokens, text, j):
-                return None
-    return None
-
-
 def _chain(tokens: list[Token], text: str, pipe: int) -> tuple[int, list[int]]:
     """The start of the first operand and the indices of the pipes of the chain that
     ``tokens[pipe]`` ends, in order: the pipes to its left at its level, up to a
@@ -728,16 +699,14 @@ def _stage_shadow(
     parameter: str | None = None,
 ) -> Shadow | Nothing:
     """The shadow of a primary in the stage after ``tokens[pipe]`` (a `|>`): the chain
-    of stages before it as assignments, `it` bound to the last value, then the primary
-    (``start`` is its first token; a `.` that is the stage's own is read as `it.`).
-    With ``parameter``, the primary is in a stage lambda's body: that name is bound to
-    the value instead.
+    of stages before it as assignments, then the primary (``start`` is its first token).
+    With ``parameter``, the primary is in a stage lambda's body and that name is bound
+    to the value; without, it starts with the stage's own `.`, after the value.
 
-        A |> f |> .m() |> it[0].¦   →   __xoxo_v0__ = A
+        A |> f |> .m() |> .a.¦      →   __xoxo_v0__ = A
                                         __xoxo_v1__ = f(__xoxo_v0__)
                                         __xoxo_v2__ = __xoxo_v1__.m()
-                                        it = __xoxo_v2__
-                                        it[0].
+                                        __xoxo_v2__.a.
     """
     if tokens[pipe].kind is not Tok.VPIPE:
         return NEEDS_INFERENCE
@@ -748,27 +717,28 @@ def _stage_shadow(
     if lines is None:
         return NEEDS_INFERENCE
     prefix = text[tokens[dot].end : cursor]
+    value = f"__xoxo_v{len(pipes) - 1}__"
     if start == dot:  # `|> .`: the dot that is typed
-        expression = "it." + prefix
+        expression = f"{value}.{prefix}"
     else:
         known = len(render.free)
         body = render.range(start, dot)
-        if parameter is not None:
-            lines[-1] = f"{parameter} = __xoxo_v{len(pipes) - 1}__"
-            render.free[known:] = [n for n in render.free[known:] if n != parameter]
         if body is None:
             return NEEDS_INFERENCE
-        shorthand = start == pipe + 1 and render.walk.is_dot(start)
-        expression = ("it" if shorthand else "") + body + "." + prefix
-    return render.shadow(lines, expression, drop="it", headers=headers)
+        expression = f"{body}.{prefix}"
+        if parameter is None:
+            expression = value + expression
+        else:
+            lines.append(f"{parameter} = {value}")
+            render.free[known:] = [n for n in render.free[known:] if n != parameter]
+    return render.shadow(lines, expression, headers=headers)
 
 
 _SIMPLE = re.compile(r"[A-Za-z_][\w.]*")
 
 
 def _chain_lines(render: _Render, first: int, pipes: list[int]) -> list[str] | None:
-    """The assignments of the operand and of the stages before the last pipe, then the
-    binding of `it` to the last value."""
+    """The assignments of the operand and of the stages before the last pipe."""
     tokens = render.tokens
     lines: list[str] = []
     if (
@@ -788,20 +758,16 @@ def _chain_lines(render: _Render, first: int, pipes: list[int]) -> list[str] | N
                 f"{new}: str"
             )  # a Unix pipeline's text, as the next `|>` sees it
             continue
-        known = len(render.free)
         stage = render.range(pipe + 1, pipes[j + 1])
         if not stage:
             return None
         if kind is Tok.LPIPE:  # `f <| x`: f applied to x
             lines.append(f"{new} = {value}({stage})")
-        elif render.walk.is_dot(pipe + 1):  # `.m()`: `it.m()`
+        elif render.walk.is_dot(pipe + 1):  # `.m()`: a method of the value
             lines.append(f"{new} = {value}{stage}")
         elif any(a.pipe == pipe for a in render.arrows):  # a stage lambda, wrapped
             lines.append(f"{new} = {stage}({value})")
-        elif "it" in render.free[known:]:
-            lines += [f"it = {value}", f"{new} = {stage}"]
         else:  # a function applied to the value
             function = stage if _SIMPLE.fullmatch(stage) else f"({stage})"
             lines.append(f"{new} = {function}({value})")
-    lines.append(f"it = __xoxo_v{len(pipes) - 1}__")
     return lines

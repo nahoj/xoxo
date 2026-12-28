@@ -33,7 +33,7 @@ SHAPES = [
     '@ re.match("a", "b").gr',
     '@ collections.Counter("ab").most',
     "@ ![ls].out.spl",
-    "ls |> .splitlines() |> it[0].st",
+    "ls |> .splitlines() |> x => x[0].st",
     "if xs |> len |> .bit",
     "for p in ps: p.na",
 ]

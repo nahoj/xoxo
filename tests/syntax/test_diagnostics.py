@@ -75,7 +75,7 @@ def test_render(
 RESERVED = [
     ("@ __xh0__ = 1", "__xh0__"),
     ("@ print(__xoxo_vp__)", "__xoxo_vp__"),
-    ("x = 1\n@ y = __xoxo_it__ + 2", "__xoxo_it__"),
+    ("x = 1\n@ y = __xoxo_dot__ + 2", "__xoxo_dot__"),
     ("__xoxo_lp__ = 1", "__xoxo_lp__"),
     ("@ f(__xoxo_up__)", "__xoxo_up__"),
     ("@ (__xoxo_paren__)", "__xoxo_paren__"),
@@ -110,6 +110,6 @@ def test_the_reserved_names_are_the_compilers() -> None:
     from xoxo.compiler.prewrite import PLACEHOLDER, PLACEHOLDER_RE
     from xoxo.syntax.keywords import RESERVED_NAME
 
-    names = [*abi.PIPE_SENTINELS.values(), abi.IT, abi.PAREN, PLACEHOLDER.format(7)]
+    names = [*abi.PIPE_SENTINELS.values(), abi.DOTTED, abi.PAREN, PLACEHOLDER.format(7)]
     assert all(RESERVED_NAME.fullmatch(name) for name in names)
     assert PLACEHOLDER_RE.fullmatch(PLACEHOLDER.format(7))

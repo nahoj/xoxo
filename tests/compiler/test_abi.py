@@ -12,7 +12,7 @@ NOT_OPS_NAMES = (
     "METHODS",
     "ATTRIBUTES",
     "PIPE_SENTINELS",
-    "IT",
+    "DOTTED",
     "PAREN",
     "LAYERS",
 )

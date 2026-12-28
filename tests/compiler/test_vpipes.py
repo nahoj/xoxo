@@ -30,26 +30,20 @@ CHAINS = [
     ("@ y = a |> x => x | 1 |> g", "y = g((lambda x: x | 1)(a))"),
     ("@ y = f <| x => x", "y = f(lambda x: x)"),
     ("@ y = x |> g |> f", "y = f(g(x))"),
-    ("@ y = x |> f(it, 1)", "y = (lambda it: f(it, 1))(x)"),
+    ("@ y = x |> f(1)", "y = f(1)(x)"),
     ("@ y = x |> (lambda v: v)", "y = (lambda v: v)(x)"),
     ("@ y = x |> len > 3", "y = len(x) > 3"),
     ("@ y = not x |> f", "y = not f(x)"),
     ("@ y = x |> f if c else g", "y = f(x) if c else g"),
-    ("@ y = x |> [i for i in it]", "y = (lambda it: [i for i in it])(x)"),
-    ("@ y = x |> [it for it in it]", "y = (lambda it: [it for it in it])(x)"),
-    ("@ y = x |> [it for it in z]", "y = [it for it in z](x)"),  # no free `it`: a call
-    ("@ y = x |> (lambda it: it)", "y = (lambda it: it)(x)"),
     ("@ y = x |> .strip()", "y = x.strip()"),
     ("@ y = x |> .a.b(1)[0]", "y = x.a.b(1)[0]"),
     ("@ y = x |> .strip().split() |> len", "y = len(x.strip().split())"),
-    ("@ y = x |> .5 * it", "y = (lambda it: 0.5 * it)(x)"),
     ("@ y = x |> f | g", "y = (f | g)(x)"),  # the stage is `f | g`
     ("@ y = x |> (f | g)", "y = (f | g)(x)"),
     ("@ y = (x |> f) | z", "y = f(x) | z"),  # a guard keeps the pipe out of the stage
     ("@ y = (a |> f) |> g", "y = g(f(a))"),
     ("@ y = h(x |> f, 2)", "y = h(f(x), 2)"),
-    ("@ y = x |> g(it |> f)", "y = (lambda it: g(f(it)))(x)"),
-    ("@ y = x |> f(it |> g, it)", "y = (lambda it: f(g(it), it))(x)"),
+    ("@ y = x |> g(z |> f)", "y = g(f(z))(x)"),
     ("@ y = a | b", "y = a | b"),
     ("@ y = a | b | c", "y = a | b | c"),
     ("@ y = (a | b) | (c | d)", "y = a | b | (c | d)"),
@@ -72,7 +66,7 @@ CHAINS = [
     ("@ y = f <| g(x)", "y = f(g(x))"),
     ("@ y = f <| g(x) |> h", "y = h(f(g(x)))"),
     ("@ y = x |> f <| z", "y = f(x)(z)"),  # left associative: `(x |> f) <| z`
-    ("@ y = f(it) <| z", "y = (lambda it: f(it))(z)"),
+    ("@ y = f(1) <| z", "y = f(1)(z)"),
     ("@ y = f <| (g <| x)", "y = f(g(x))"),
     ("@ x |$ p", "O.check(O.feed(x, [O.cmd(['p'])]))"),
     ("@ rows |> json.dumps |$ jq .", "O.check(O.feed(json.dumps(rows), [O.cmd(['jq', '.'])]))"),
@@ -82,9 +76,6 @@ CHAINS = [
      "O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])], bang=True)"),
     ("ls |$ wc -l",
      "O.check(O.feed(O.text(O.run([O.cmd(['ls'])], capture='out')), [O.cmd(['wc', '-l'])]))"),
-    ("ls |> it.upper() |$ wc -l",
-     "O.check(O.feed((lambda it: it.upper())(O.text(O.run([O.cmd(['ls'])], capture='out'))),"
-     " [O.cmd(['wc', '-l'])]))"),
     ("ls |> x => x.upper() |$ wc -l",
      "O.check(O.feed((lambda x: x.upper())(O.text(O.run([O.cmd(['ls'])], capture='out'))),"
      " [O.cmd(['wc', '-l'])]))"),
@@ -119,7 +110,7 @@ def test_a_chain_never_leaves_a_sentinel_behind() -> None:
         except XoxoSyntaxError:
             continue
         assert "__xoxo_vp__" not in lowered
-        assert "__xoxo_it__" not in lowered
+        assert "__xoxo_dot__" not in lowered
         assert "__xoxo_paren__" not in lowered
 
 
@@ -229,13 +220,6 @@ def test_a_sentinel_stays_out_of_error_messages() -> None:
     with pytest.raises(XoxoSyntaxError) as raised:
         unparse("@ y = x |> f(")
     assert "__xoxo" not in raised.value.diagnostic.message
-
-
-def test_await_and_yield_are_refused_in_a_stage_that_becomes_a_lambda() -> None:
-    with pytest.raises(
-        XoxoSyntaxError, match="`await` is not supported inside a value pipe"
-    ):
-        unparse("@ y = x |> f(it, await g())")
 
 
 def test_a_stdin_value_is_written_as_spec_8_3_says(

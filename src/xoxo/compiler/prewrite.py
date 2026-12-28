@@ -11,7 +11,7 @@ The rewriting, by piece:
 - a ``Hole``: the placeholder name;
 - ``|>`` as ``| __xoxo_vp__ |``, ``<|`` as ``| __xoxo_lp__ |``, ``|$ `` and its hole as
   ``| __xoxo_up__ | __xh{n}__``;
-- a function side that starts with ``.name`` after a value pipe: ``__xoxo_it__.name``;
+- a function side that starts with ``.name`` after a value pipe: ``__xoxo_dot__.name``;
 - a P bracket whose contents hold a value pipe at depth 0: ``__xoxo_paren__(``, so the
   AST keeps the grouping (unwrapped in lowering);
 - a newline continued by a trailing value pipe: a space;
@@ -357,7 +357,7 @@ def _text(posmap: PosMap, parts: list[str], piece: Text, *, after_pipe: bool) ->
         dot = piece.span.start + blanks
         posmap.copy(piece.span.start, text[:blanks])
         parts.append(text[:blanks])
-        _emit(posmap, parts, abi.IT, Span(dot, dot))
+        _emit(posmap, parts, abi.DOTTED, Span(dot, dot))
         posmap.copy(dot, text[blanks:])
         parts.append(text[blanks:])
         return

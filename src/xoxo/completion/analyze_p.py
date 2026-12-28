@@ -173,7 +173,7 @@ class _Reader:
             return Typed(list)
         if token.kind is Tok.CLOSE:
             return self._closed_form(i)
-        if token.kind in _PIPES:  # `|> .name`: the shorthand for `it.name`
+        if token.kind in _PIPES:  # `|> .name`: an attribute of the value
             return self._inferred(self._pipe_value(i))
         if self._is_name(token):
             return self._name_chain(i)
@@ -193,8 +193,8 @@ class _Reader:
         return self._expr() if base is _INFERENCE else base
 
     def _name_chain(self, i: int, *, infer: bool = True) -> PyBase | Nothing:
-        """`a.b.c` ending at ``self.real[i]``; `it` after a value pipe is its value, as
-        is the parameter of a stage lambda in its body."""
+        """`a.b.c` ending at ``self.real[i]``; the parameter of a stage lambda in its
+        body is the pipe's value."""
         names = [self._text(self.real[i])]
         while (
             i >= 2
@@ -218,13 +218,6 @@ class _Reader:
             if len(names) == 1:
                 return self._inferred(self._pipe_value(pipe))
             return self._expr() if infer else _INFERENCE
-        if (
-            names[0] == "it"
-            and len(names) == 1
-            and i >= 1
-            and self.real[i - 1].kind in _PIPES
-        ):
-            return self._inferred(self._pipe_value(i - 1))
         if names[0] in keyword.kwlist and names[0] not in ("None", "True", "False"):
             return _INFERENCE
         if names[0] in header_names(self.text, self.real):

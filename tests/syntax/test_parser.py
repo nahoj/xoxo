@@ -544,7 +544,7 @@ CHAIN_TABLE = [
     ("@ (x |> f) | y", '(module (guard) "x " |> " f) | y")'),
     ("@ x |> (f | y)", '(module "x " |> " (f | y)")'),
     ("@ f(x |> g) | y", '(module "f(x " |> " g) | y")'),
-    ("@ x |> f(it) <| (g <| y)", '(module "x " |> " f(it) " <| " " (guard) "g " <| " y)")'),
+    ("@ x |> f(z) <| (g <| y)", '(module "x " |> " f(z) " <| " " (guard) "g " <| " y)")'),
     ("@ [x |> f for x in y]", '(module "[x " |> " f for x in y]")'),
     ("ls |>\n    len", '(module (ulist (pregion expr (pipe (cmd ls)) " " |> "len")))'),
     ("@ x |>\n    len", '(module "x " |> "len")'),

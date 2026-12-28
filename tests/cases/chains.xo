@@ -181,19 +181,16 @@ echo a && (false; echo not-reached)
 { exit 4; }; echo not-reached
 #? 4
 
-# the function side of `|>`: a callable, `it`, a leading `.` (language reference, The function side)
+# the function side of `|>`: a callable or a leading `.` (language reference, The function side)
 
 echo ab |> str.upper |> print
-#> AB
-
-echo ab |> it.upper() |> print
 #> AB
 
 echo ab |> .upper() |> print
 #> AB
 
-# `it` bound by a lambda is not free: the lambda is the callable
-echo ab |> (lambda it: it + "!") |> print
+# a `lambda` in parentheses is a callable like another
+echo ab |> (lambda v: v + "!") |> print
 #> ab!
 
 # a stage stops before a comparison; a parenthesized stage may hold `if … else`
@@ -201,8 +198,8 @@ x = $(echo ab) |> len > 1
 print(x)
 #> True
 
-echo "" |> (it if it else "empty") |> print
-#> empty
+echo "" |> (len if False else repr) |> print
+#> ''
 
 # one level, left associative: the pipe applies to the stdout of `cat <| …`
 cat <| "[1]" |> .strip() |> print
@@ -391,3 +388,17 @@ B=2 source f | cat
 @ aliases['source'] = lambda args: "mine\n"
 source | cat
 #> mine
+
+# no stage is turned into a lambda: `:=` binds where the pipe is, `await` is the
+# enclosing function's
+
+def add(n): return lambda v: v + n
+@ print(1 |> add(y := 2), y)
+#> 3 2
+
+import asyncio
+def add(n): return lambda v: v + n
+async def one(): return 1
+async def main(): return 1 |> add(await one())
+@ print(asyncio.run(main()))
+#> 2
