@@ -16,6 +16,10 @@ export const meta = {
 }
 
 // ---------------------------------------------------------------------------
+// Everything the PO wrote in TASKS.md is to be done. What is not a task yet (notes, a
+// "To plan" section, a rough bullet) is planned by the run itself ("write") and then
+// implemented and reviewed like the rest; the manager does not write those tasks.
+//
 // A run takes work to done, unit by unit. A *unit* is what one review covers: about
 // five tasks, at the planner's judgement: a part of a milestone, a small milestone, or
 // a few loose tasks, without mixing repos or unrelated concerns. For each unit:
@@ -46,8 +50,8 @@ export const meta = {
 //                     "T24.9, T27.2"), a milestone ("M26"), backlog items ("the
 //                     terminal hand-off bug in agent-proposed.md", "nahoj.md's first
 //                     two"), a request with no task yet ("p-strings like xonsh's"),
-//                     stops ("no review", "stop after T26.2"). Empty: the startable
-//                     unticked tasks of TASKS.md.
+//                     stops ("no review", "stop after T26.2"). Empty: all of
+//                     TASKS.md, its startable unticked tasks and the PO's notes.
 //   maxReviews        units reviewed before stopping (default 10)
 //   fixRounds         fix + check rounds per unit before what is left is moved out
 //                     (default 2)
@@ -91,7 +95,7 @@ let inbox = false // the janitor saw notes in project/INBOX.md
 let openUnit = '' // the unit the planner last chose, until it closes
 
 function goalText() {
-  const goal = GOAL ? `\nThe PO's goal for this run: "${GOAL}"\n` : '\nThe PO gave no goal: the work is the startable unticked tasks of project/TASKS.md.\n'
+  const goal = GOAL ? `\nThe PO's goal for this run: "${GOAL}"\n` : '\nThe PO gave no goal: the work is all of project/TASKS.md: its startable unticked tasks and the PO\'s notes not yet made tasks, which are to be planned and then done.\n'
   return added.length ? `${goal}Added to the goal during the run: ${added.join('; ')}\n` : goal
 }
 
@@ -223,6 +227,10 @@ Steps already taken in this run: ${done.length ? done.join('; ') : '(none)'}
 Read ${REPO}/project/TASKS.md, project/STATUS.md and \`git log --oneline -30\`.
 ${openUnit ? `Open unit, chosen earlier in this run: ${openUnit}. Keep its boundary unless there is a reason to move it.\n` : ''}Backlog items the goal names are in project/backlog/ (nahoj.md, agent-proposed.md); they
 have no task text until the "write" step makes them tasks.
+Whatever the PO wrote in TASKS.md is to be done. Text there that is not a task yet (notes,
+a "To plan" section, a rough bullet, a pasted session) has no task text either: it is
+work to plan with "write" and then implement, not background reading and not something
+to wait for the PO to ask for.
 Find the current *unit*: the work one review covers. Use judgement: usually about 5
 tasks, fewer when they are large or risky, more when they are small and alike. A unit
 never mixes repos (xoxo's tasks and Xonsh's are separate units) or unrelated concerns,
@@ -239,15 +247,17 @@ Answer the first that applies:
   texts are still in TASKS.md, no "Close <unit>" commit after them).
 - "review": every task of the unit is ticked (except one waiting for the PO), and no
   "Review <unit>" commit comes after them; unless the goal says no review.
-- "write": the goal asks for work that has no task text yet (a backlog item, a
-  request), or the next task is a
+- "write": the goal asks for work that has no task text yet (a note in TASKS.md, a
+  backlog item, a request), or the next task is a
   design task, says it needs a design first, or is an outline too vague for an
   implementer to follow to the letter. Say what to write in \`write\`.
 - "implement": the unit has unticked tasks that can start. Leave out tasks marked SKIP,
   tasks waiting for a PO answer that has not come, and tasks whose prerequisites are
   unticked. Group them, in TASKS.md order, into sessions: 2-4 small tasks, a large task
   or one touching the core compile path alone (or with one small task).
-- "done": the goal is reached; or what remains is outside it, waits for the PO, or is
+  Notes come after the tasks already written; take them a unit's worth at a time.
+- "done": the goal is reached (with no goal: no unticked task and no unplanned note is
+  left in TASKS.md); or what remains is outside it, waits for the PO, or is
   not worth doing now (say which). When unsure between "done" and starting something
   the goal may not cover, "done".
 Output: state, unit, tasks (ids of the unit), batches ([] unless implement), write (if
@@ -290,6 +300,9 @@ behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
   ("Milestones"); the design they share goes at the top of its section. Order its tasks
   so that it cuts into review units of about 5: a concern together, Xonsh apart from xoxo.
 - If the work is small and clear once written, say so in the task ("one session").
+- A note in TASKS.md made into tasks: delete the note's text in the same commit, once the
+  tasks carry all of it (its examples included). Leave the notes you were not asked to
+  write.
 - A backlog item (project/backlog/) made into a task: as its file's header says, in the
   same commit. Unrelated tasks stay loose: no milestone to hold them.
 Rewrite project/STATUS.md. One commit \`Plan <unit or topic>\` (or
