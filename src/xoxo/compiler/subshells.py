@@ -21,7 +21,7 @@ from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
 from xoxo.syntax.shell_names import is_shell_name
 
-__all__ = ["body_locals", "inherit_locals", "is_private", "read_layers"]
+__all__ = ["body_locals", "inherit_locals", "is_private", "maybe", "read_layers"]
 
 
 def is_private(name: str) -> bool:
@@ -184,8 +184,23 @@ class _Reads(ast.NodeTransformer):
                 node, "xoxo_env"
             ):
                 part = ast.copy_location(ast.Tuple(node.elts, ast.Load()), node)
-                return self._read(node, name, abi.OWN_PART, part)
+                found = self._read(node, name, abi.OWN_PART, part)
+                if found is not node and self._may_have_none(node, name):
+                    assert isinstance(found, ast.IfExp)
+                    _let_be_unset(found.body)
+                return found
         return node
+
+    def _may_have_none(self, node: ast.Tuple, name: str) -> bool:
+        """Whether ``node`` is the `${NAME:-d}` of a local that may have no value
+        (``compiler.variables``)."""
+        match node.elts[0]:
+            case ast.Constant("env_default"):
+                binder = self._names.outer(node, name)
+                return hasattr(node, "xoxo_maybe") or (
+                    binder is not None and is_subshell(binder)
+                )
+        return False
 
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.stmt | list[ast.stmt]:
         self.generic_visit(node)
@@ -212,6 +227,25 @@ class _Reads(ast.NodeTransformer):
                 case _:
                     found.append(ast.copy_location(ast.Delete([target]), node))
         return found
+
+
+def _let_be_unset(read: ast.expr) -> None:
+    """Make the lambda of ``read``, ``Ops.own_part(part, 'NAME', lambda: NAME)``,
+    give None where NAME has no value."""
+    assert isinstance(read, ast.Call)
+    local = read.args[-1]
+    assert isinstance(local, ast.Lambda)
+    local.body = maybe(local.body)
+
+
+def maybe(read: ast.expr) -> ast.expr:
+    """``Ops.maybe(lambda: NAME)``, for ``read``, a read of NAME."""
+    arguments = ast.arguments([], [], None, [], [], None, [])
+    found = call(abi.MAYBE, [ast.Lambda(arguments, read)], [])
+    for part in ast.walk(found):
+        if not hasattr(part, "lineno"):
+            ast.copy_location(part, read)
+    return found
 
 
 def inherit_locals(tree: ast.Module) -> None:

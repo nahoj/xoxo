@@ -111,6 +111,7 @@ In a function an assignment makes a local, which commands do not see. `local -x`
 ```xoxo
 def sorted_c():
     local -x LC_ALL = "C"     # `sort` gets it, and nothing after the call does
+    local -x PATH="$PATH:/opt/x/bin"   # in the value, `PATH` is the one outside
     $ sort data.txt
 ```
 

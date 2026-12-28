@@ -826,12 +826,14 @@ export EDITOR = "vim"           # `$EDITOR = "vim"`: Python after the `=`
 export PATH="$PATH:/opt/bin"    # no blank before the `=`: a word, as in bash
 export A B=1                    # several names and `NAME=word`
 def f():
+    local -x PATH="$PATH:/opt/x/bin"    # the value reads the `PATH` outside
     local -x n = 3              # a local that commands see: an int for Python
     local -x LANG               # declared now, exported whatever it is given later
 ```
 
 - `export X = v` is `$X = v`, and `local -x X = v` assigns the local `X` and exports it ([Exported locals](#exported-locals)).
 - `export X=word` and `local -x X=word`: `word` is read and expanded as in [`NAME=word` alone](#nameword-alone); the value is a `str`.
+- In the value of `local -x X = v` and `local -x X=word`, `X` is the function's own if it has a value, else what `$X` is outside the function: a caller's export, a global, the environment (a variable of which is a copy). A read of `X` before the statement still raises `UnboundLocalError`, and so does the value when `X` is a local of a function around.
 - `export X` exports what `X` names: a local (of this function or of one around it); a global, which commands receive from then on; or a name that only the environment has, which needs nothing. No such name is a `NameError`, a local that has no value yet included.
 - `local -x X` makes `X` a local of the function (or of the subshell's body) and exports it, assigned or not: commands see each value that it is given later; until then they have no `X`. In a subshell's body, `X` starts with its [outside value](#a-subshells-variables), if it has one, which is exported at once.
 - `local -x` at the top level, in a class body or for a name declared `global` or `nonlocal` is a compile error.

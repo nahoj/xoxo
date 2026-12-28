@@ -113,6 +113,22 @@ class Ops:
                 cell.cell_contents = variables.copied(value) if inherited else value
             variables.inherit(name, cell, inherited)
 
+    def before(self, name: str, local: FunctionType) -> None:
+        """Before `local -x NAME = v`, for ``v`` to read the `NAME` around: when the
+        local has no value and `$NAME` has one, the local gets it, a copy of a
+        variable. ``local``, `lambda: NAME`, gives its cell."""
+        assert local.__closure__ is not None
+        cell = local.__closure__[0]
+        if variables.value_of(cell) is not variables.DELETED:
+            return
+        try:
+            value = self.env[name]
+        except KeyError:
+            return
+        if self._session.variables.inherited(name):
+            value = variables.copied(value)
+        cell.cell_contents = value
+
     def maybe(self, local: Callable[[], object]) -> object:
         """A local of a subshell's body in `${NAME:-d}`; None, which is unset, when
         it has no value. ``local``, `lambda: NAME`, gives it."""

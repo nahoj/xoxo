@@ -12,7 +12,10 @@ there as the statement would be, as expressions, with `(X := v)` for the assignm
 
 `export X` exports the local or the closure that `X` is; else it is
 ``Ops.export_name('X')``, which flags the global. `local -x X` makes `X` a local of the
-function and exports it, assigned or not.
+function and exports it, assigned or not. The value of `local -x X = v` reads the `X`
+around: ``Ops.before`` gives it to a local that has none yet, unless the function is a
+subshell's body, which starts with it anyway (``subshells``), or `X` is a local of a
+function around, which the local hides.
 
 A generator or an `async` function cannot: a `XoxoSyntaxError`. Standard library only.
 """
@@ -158,9 +161,43 @@ class _Exports(ast.NodeTransformer):
 
     def visit_Assign(self, node: ast.Assign) -> list[ast.stmt]:
         self.generic_visit(node)
+        declared = [
+            target
+            for target in node.targets
+            if isinstance(target, ast.Name) and hasattr(target, "xoxo_local")
+        ]
         found: list[ast.stmt] = []
         node.targets = [self._target(target, found) for target in node.targets]
-        return [node, *found]
+        before = [
+            stmt
+            for target in declared
+            if (stmt := self._before(target, node.value)) is not None
+        ]
+        return [*before, node, *found]
+
+    def _before(self, target: ast.Name, value: ast.expr) -> ast.stmt | None:
+        """``Ops.before('NAME', lambda: NAME)``, for ``value`` to read the `NAME`
+        around, where that is no local of a function; marks its `${NAME:-d}`, whose
+        local may still have no value."""
+        name = target.id
+        holder = _function_of(self._scopes.scope_of(target))
+        assert holder is not None and holder.parent is not None  # `_declare`
+        if (
+            is_subshell(holder)
+            or self._scopes.binder(holder.parent, name).kind != "module"
+        ):
+            return None
+        for node in ast.walk(value):
+            match node:
+                case ast.Tuple(elts=[_, ast.Constant(found), *_]) if found == name:
+                    node.xoxo_maybe = True  # type: ignore[attr-defined]  # `variables`
+        lambda_ = ast.Lambda(_no_arguments(), ast.Name(name, ast.Load()))
+        lambda_.xoxo_cell = True  # type: ignore[attr-defined]  # not a read
+        arguments: list[ast.expr] = [ast.Constant(name), lambda_]
+        stmt = ast.Expr(call(abi.BEFORE, arguments, []))
+        for part in ast.walk(stmt):
+            ast.copy_location(part, target)
+        return stmt
 
     def visit_AugAssign(self, node: ast.AugAssign) -> list[ast.stmt]:
         self.generic_visit(node)

@@ -120,13 +120,14 @@ EXPORTS = [
     ),
     (
         "def f():\n    local -x x = 1",
-        "def f():\n    with O.exports():\n        x = 1\n"
-        "        O.export('x', lambda: x)",
+        "def f():\n    with O.exports():\n        O.before('x', lambda: x)\n"
+        "        x = 1\n        O.export('x', lambda: x)",
     ),
     (
         "def f():\n    local -x x y=2",
         "def f():\n    with O.exports():\n        O.export('x', lambda: x)\n"
-        "        if False:\n            x = None\n        y = '2'\n"
+        "        if False:\n            x = None\n"
+        "        O.before('y', lambda: y)\n        y = '2'\n"
         "        O.export('y', lambda: y)",
     ),
     # after `&&` or `||` (T73.9): expressions, `:=` for a local
@@ -166,6 +167,16 @@ BODIES = [
     ("def f():\n    $ ( PATH = 'a'; $PATH = 'b' )", "O.env['PATH'] = 'b'"),
     ("def f():\n    $ ( local -x PATH=a )", "O.env['PATH'] = 'a'"),
 ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    ["$ ( local -x x = 1 )", "x = 1\n    def g():\n        local -x x = 2"],
+    ids=["subshell", "local around"],
+)
+def test_no_outside_value_is_given(body: str) -> None:
+    source = SourceFile("<t>", f"def f():\n    {body}\n")
+    assert "before" not in dump(source, "python")
 
 
 # The source, the line of the error, its message and its hint.

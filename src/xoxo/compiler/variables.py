@@ -10,7 +10,8 @@ The lowering marks, with ``xoxo_env``, what stands for a read or a `del` of a
 NAME is a local or a closure, it becomes the Python name itself, so that `$x` and `x`
 are looked up the same way; elsewhere the runtime looks it up (``runtime.variables``).
 A local of a subshell's body has no value when its name has none outside either: its
-`${NAME:-d}` reads it through ``Ops.maybe``.
+`${NAME:-d}` reads it through ``Ops.maybe``, as does that of the local in its own
+`local -x` value (``exports``).
 Assigning the `$NAME` of a local or a closure exports it (``exports``).
 
 `del x` of a global is followed by ``Ops.unset('x')``: the name is then no variable
@@ -29,7 +30,12 @@ from xoxo.compiler.checks import span_of
 from xoxo.compiler.exports import export_locals, in_environment, is_subshell
 from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
-from xoxo.compiler.subshells import inherit_locals, is_private, read_layers
+from xoxo.compiler.subshells import (
+    inherit_locals,
+    is_private,
+    maybe,
+    read_layers,
+)
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.shell_names import is_shell_name
 from xoxo.syntax.source import SourceFile
@@ -110,8 +116,10 @@ class _Locals(ast.NodeTransformer):
             assert isinstance(part, ast.Constant) and isinstance(part.value, str)
             kind = ast.copy_location(ast.Constant(_LOCAL_PARTS[part.value]), part)
             value: ast.expr = ast.copy_location(ast.Name(name, ast.Load()), node)
-            if part.value == "env_default" and self._of_subshell(node, name):
-                value = _maybe(value)
+            if part.value == "env_default" and (
+                hasattr(node, "xoxo_maybe") or self._of_subshell(node, name)
+            ):
+                value = maybe(value)
             node.elts = [kind, written, value, *default]
         return node
 
@@ -119,16 +127,6 @@ class _Locals(ast.NodeTransformer):
         """Whether ``name`` is a local of a subshell's body."""
         binder = self._scopes.binder(self._scopes.scope_of(node), name)
         return is_subshell(binder) and name not in binder.parameters
-
-
-def _maybe(read: ast.expr) -> ast.expr:
-    """``Ops.maybe(lambda: NAME)``, for ``read``, a read of NAME."""
-    arguments = ast.arguments([], [], None, [], [], None, [])
-    found = call(abi.MAYBE, [ast.Lambda(arguments, read)], [])
-    for part in ast.walk(found):
-        if not hasattr(part, "lineno"):
-            ast.copy_location(part, read)
-    return found
 
 
 def _bindings(node: ast.AST) -> Iterator[tuple[ast.AST, str, str]]:

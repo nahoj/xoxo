@@ -1363,3 +1363,100 @@ def f():
 
 alias a='true && export x=1'
 #? 1
+
+# the value of `local -x X = v` reads the `X` around (T87)
+def build():
+    local -x PATH="$PATH:/opt/x/bin"
+    $ printenv PATH | tr : '\n' | tail -1
+    local -x PATH = $PATH + ["/opt/y/bin"]
+    $ printenv PATH | tr : '\n' | tail -2
+build()
+$ printenv PATH | grep -c /opt/ || true
+#> /opt/x/bin
+#> /opt/x/bin
+#> /opt/y/bin
+#> 0
+
+$P = "out"
+def f():
+    local -x P="$P:word"
+    $ echo $P
+    local -x n = len($P)
+    $ printenv n
+    for d in "12":
+        local -x Q="$P:$d"
+        local -x P = Q
+        $ printenv P
+    local -x Z="${Z:-none}"
+    $ echo $Z
+f()
+printenv P
+#> out:word
+#> 8
+#> out:word:1
+#> out:word:1:2
+#> none
+#> out
+
+$P = "out"
+def g():
+    local -x P="$(echo $P | tr a-z A-Z)"
+    local -x Q="$(for c in "ab": $ echo $P@(c))"
+    local -x R="$(echo ${R:-unset})"
+    $ echo $P $Q $R
+g()
+#> OUT OUTa
+#> OUTb unset
+
+$P = "out"
+def inner():
+    local -x P="$P:inner"
+    $ printenv P
+def outer():
+    local -x P = $P + ":outer"
+    inner()
+    $ printenv P
+outer()
+printenv P
+#> out:outer:inner
+#> out:outer
+#> out
+
+# an environment variable is a copy
+$XPATH = ["a"]
+def h():
+    local -x XPATH = $XPATH
+    $XPATH.append("b")
+    $ echo @($XPATH)
+h()
+echo @($XPATH)
+#> a b
+#> a
+
+# `${X:-d}` in a subshell in a subshell, where `X` has no value
+$OTHER = "o"
+def v():
+    local -x K = "k"
+    def w():
+        local -x Y="$(echo ${Y:-unset})"
+        $ echo $Y
+    w()
+v()
+( echo $(echo ${N:-d}); N=1 )
+#> unset
+#> d
+
+def f():
+    local -x nowhere = nowhere + "x"
+f()
+#? 1
+
+# a local of a function around is still hidden
+def f():
+    y = "1"
+    def g():
+        local -x y = y + "x"
+    g()
+f()
+#? 1
+

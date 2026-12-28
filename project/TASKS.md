@@ -80,7 +80,7 @@ Names that read their old value: T86, then T87. Two loose tasks, each one sessio
 - **Files**: `compiler/{bodies,subshells,variables,abi}.py`, `runtime/ops.py`, `interpreter/errors.py`, tests, docs.
 - **Question for the PO**: this drops Python's "read before assignment" error in subshells, for bare names too, which design §8.3 had kept. Option: only the value of `NAME=word` and `NAME = v` reads the outside value, and `( echo $P; P=2 )` stays an error.
 
-## [ ] T87 `local -x X = v`: `v` can read the `X` around
+## [x] T87 `local -x X = v`: `v` can read the `X` around
 
 After T86 (`Ops.maybe`, the read of the outside value).
 

@@ -109,7 +109,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error; `${NOPE:-}` for an optional value
 
 - in a function, `$y` before `local y=…` reads the outer `y`
-  - xoxo: `UnboundLocalError`, as in Python
+  - xoxo: `UnboundLocalError`, as in Python. The value of `local -x y=…` does read the outer one
 
 - `echo *.nomatch` passes the pattern
   - zsh: "no matches found", status 1, as xoxo

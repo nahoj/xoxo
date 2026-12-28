@@ -38,6 +38,7 @@ ASSIGNED = "assigned"  # `NAME=word` as an operand: a success
 ASSIGN = "assign"  # its assignment, for a name that has no Python global
 EXPORTS = "exports"  # around the body of a function that exports a local
 EXPORT = "export"  # after `$NAME = v` of a local
+BEFORE = "before"  # before `local -x NAME = v`: the local that `v` reads
 EXPORT_NAME = "export_name"  # `export NAME` where no local is `NAME`
 HIDES = "hides"  # whether a read of a global is `READ`'s
 READ = "read"  # a global as an export has it
@@ -93,6 +94,7 @@ METHODS = (
     ASSIGN,
     EXPORTS,
     EXPORT,
+    BEFORE,
     EXPORT_NAME,
     HIDES,
     READ,
