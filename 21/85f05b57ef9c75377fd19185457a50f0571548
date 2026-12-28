@@ -1,0 +1,41 @@
+docs/language/reference.md
+  s_2e99cdc2bdd545::t_59951c4f4372dd 734,741
+project/STATUS.md
+  s_2e99cdc2bdd545::t_f8a5a669eaf276 3-5,7
+project/TASKS.md
+  s_2e99cdc2bdd545::t_f007e4b628de43 9,57
+project/backlog/agent-proposed.md
+  s_2e99cdc2bdd545::t_cbbf15896cedbe 17
+src/xoxo/completion/shadow.py
+  s_2e99cdc2bdd545::t_66f7d00b1c0c48 39,295
+src/xoxo/syntax/arrows.py
+  s_2e99cdc2bdd545::t_78975bb49abe7d 16,94-105
+src/xoxo/syntax/bound_names.py
+  s_2e99cdc2bdd545::t_057136c26802d7 12,36
+src/xoxo/syntax/parser.py
+  s_2e99cdc2bdd545::t_dc712e36602880 15,404
+src/xoxo/syntax/scan_p.py
+  s_2e99cdc2bdd545::t_d5d4529751ecca 42
+tests/cases/chains.xo
+  s_2e99cdc2bdd545::t_6155a6e03cf8e6 235-238
+tests/syntax/test_bound_names.py
+  s_2e99cdc2bdd545::t_8b3d14d2d595b5 23
+tests/syntax/test_scanner_modes.py
+  s_2e99cdc2bdd545::t_d4cc9094a612e4 308-309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2185f05b57ef9c75377fd19185457a50f0571548",
+  "prompts": {},
+  "sessions": {
+    "s_2e99cdc2bdd545": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "195d9052-4b99-416d-9c06-f1830f25bbd1",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
