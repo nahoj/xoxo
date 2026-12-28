@@ -1,0 +1,117 @@
+docs/config.md
+  s_45a5ed25bd3857::t_544f52e3cc8590 41
+docs/language/differences_from_xonsh.g.html
+  s_45a5ed25bd3857::t_687a88950bc081 73
+docs/language/differences_from_xonsh.g.md
+  s_45a5ed25bd3857::t_2eb745da939b9b 151,163,174
+docs/language/differences_from_xonsh.toml
+  s_45a5ed25bd3857::t_291804f41edde3 44,778,915,918
+docs/language/reference.md
+  s_45a5ed25bd3857::t_605de1beea026a 10,237,249,694,696,700,706,714-737,740-741,746,894,979
+docs/language/tour.md
+  s_45a5ed25bd3857::t_c2790e9825e1a8 244,252-253,256
+docs/technical/architecture.md
+  s_45a5ed25bd3857::t_255d94ad443235 29
+docs/technical/glossary.md
+  s_45a5ed25bd3857::t_b1c7e11bc4cf2a 51
+project/STATUS.md
+  s_45a5ed25bd3857::t_f0241e2ea6a7ec 3-7
+project/TASKS.md
+  s_45a5ed25bd3857::t_8e80fe35d9266d 9
+project/backlog/agent-proposed.md
+  s_45a5ed25bd3857::t_4b357c1e25fd05 17-18
+project/decisions.md
+  s_45a5ed25bd3857::t_4b9a30e8de0397 51,53,69,71-73,161-163,165,169
+src/xoxo/compiler/abi.py
+  s_45a5ed25bd3857::t_d907a370ba68cd 61
+src/xoxo/compiler/checks.py
+  s_45a5ed25bd3857::t_749078f73af540 53
+src/xoxo/compiler/lower_u.py
+  s_45a5ed25bd3857::t_c744a43137bd73 29,361,365
+src/xoxo/compiler/prewrite.py
+  s_45a5ed25bd3857::t_cbee990dd08f94 14,18-19,55-56,67-68,151-160,360,374-380
+src/xoxo/compiler/vpipes.py
+  s_45a5ed25bd3857::t_2b1f066faa5075 10-13,120,122,144,150,154,161
+src/xoxo/completion/analyze_p.py
+  s_45a5ed25bd3857::t_98b9d04f2e6b9e 5,29-35,39,122,176,196-197,216-220,267,276-282
+src/xoxo/completion/shadow.py
+  s_45a5ed25bd3857::t_04f1be8bb8b13c 6-8,18-20,35,39,75,96-97,104,110-119,123-150,258,286-292,297-319,360-361,384,405,584,596,650-662,672,692-699,702-704,706,709,720,722,724,728-734,741,766,768-769
+src/xoxo/syntax/arrows.py
+  s_45a5ed25bd3857::t_65072443daa1b4 9,16,36,56,63-65,72-105,128,132-135,156-172
+src/xoxo/syntax/bound_names.py
+  s_45a5ed25bd3857::t_9899ea5ee34944 12,36
+src/xoxo/syntax/keywords.py
+  s_45a5ed25bd3857::t_569668e5d97202 12-14
+src/xoxo/syntax/nodes.py
+  s_45a5ed25bd3857::t_da00e502d2a981 34,102-132,460-465
+src/xoxo/syntax/parser.py
+  s_45a5ed25bd3857::t_3e14f17357be54 4-5,15,38-39,45,67-68,161,225-227,295,297,306,370-371,394,400-420,1410-1421,1472-1476
+src/xoxo/syntax/scan_p.py
+  s_45a5ed25bd3857::t_35aa45d525a3b0 42
+src/xoxo/syntax/sexpr.py
+  s_45a5ed25bd3857::t_5ac84e747152d3 22-29
+tests/cases/chains.xo
+  s_45a5ed25bd3857::t_d584c7c6ace45d 184,192-193,201-202,232-323,391-404
+tests/cases/groups.xo
+  s_45a5ed25bd3857::t_138de18863e116 300
+tests/compiler/test_abi.py
+  s_45a5ed25bd3857::t_a81672a2f9df4c 15
+tests/compiler/test_checks.py
+  s_45a5ed25bd3857::t_08c4c1a7013baf 1,7,33,41
+tests/compiler/test_nested.py
+  s_45a5ed25bd3857::t_49d3a9290a00c3 29,80-81
+tests/compiler/test_positions.py
+  s_45a5ed25bd3857::t_4385d9561f49a9 81-86,89-97
+tests/compiler/test_prewrite.py
+  s_45a5ed25bd3857::t_8b2bcd111b9fa8 46,49,56,58,66-80,93-94,145,148
+tests/compiler/test_scopes.py
+  s_45a5ed25bd3857::t_9902a6ae9a36cb 86
+tests/compiler/test_vpipes.py
+  s_45a5ed25bd3857::t_be23e0d34ce2d8 24-31,33,46,69,79-80,113,124-126
+tests/completion/contexts.py
+  s_45a5ed25bd3857::t_b3f421886fe75b 543,550-551,556,558,565,589-620
+tests/completion/test_jedi.py
+  s_45a5ed25bd3857::t_a2296c31c1e4d5 105-107
+tests/completion/test_jedi_perf.py
+  s_45a5ed25bd3857::t_fa454ab56cedeb 36
+tests/completion/test_shadow.py
+  s_45a5ed25bd3857::t_3cd6e863bfe5d1 19,64-92,105,127
+tests/e2e/README.md
+  s_45a5ed25bd3857::t_cdb781cf742cc4 67
+tests/e2e/test_scripts.py
+  s_45a5ed25bd3857::t_367a8c88540e41 546
+tests/lsp/test_diagnostics.py
+  s_45a5ed25bd3857::t_075ec5c8628d73 261-266
+tests/lsp/test_python.py
+  s_45a5ed25bd3857::t_55660898ea4135 56-57
+tests/lsp/test_symbols.py
+  s_45a5ed25bd3857::t_c089118158af20 34
+tests/programs.py
+  s_45a5ed25bd3857::t_b4074ac4734b8c 59,61-63
+tests/syntax/test_arrows.py
+  s_45a5ed25bd3857::t_2b092f8baeb9ae 13,123-125
+tests/syntax/test_bound_names.py
+  s_45a5ed25bd3857::t_58e2e4af3b73a7 23
+tests/syntax/test_diagnostics.py
+  s_45a5ed25bd3857::t_1aeee61a59d05d 78,113
+tests/syntax/test_parser.py
+  s_45a5ed25bd3857::t_41de46c8b581d4 547,569-576
+tests/syntax/test_scanner_modes.py
+  s_45a5ed25bd3857::t_4edb97beaf6990 308-309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3af813e5b71800fc1907029721dd29f6123c2c4e",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
