@@ -21,13 +21,19 @@ pytestmark = pytest.mark.e2e
 ANSI = re.compile(rb"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|.)")
 
 
-def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
+def spawn_on_a_pty(
+    cwd: Path, env: dict[str, str], *, under_a_shell: bool = False
+) -> tuple[int, int]:
     """Start ``python -m xoxo`` in ``cwd`` as a session leader whose controlling
     terminal is a new pty; returns (pid, the master's fd). Not ``pty.fork()``: the test
     process has threads, and Python code would run in the forked child (Python warns).
     ``setsid`` comes before the file actions, so opening the slave makes it the child's
     controlling terminal; ``sh`` only changes directory and execs. Where ``posix_spawn``
-    has no ``setsid`` (uv's 3.13 build), ``setsid --ctty`` stands in."""
+    has no ``setsid`` (uv's 3.13 build), ``setsid --ctty`` stands in.
+
+    With ``under_a_shell`` the pid is that of a bash with job control, which runs
+    xoxo in a process group of its own, as a terminal's shell does. Without it xoxo's
+    group is orphaned: the kernel then drops the terminal's ^Z for its processes."""
     master, slave = os.openpty()
     try:
         name = os.ttyname(slave)
@@ -37,9 +43,11 @@ def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
             (os.POSIX_SPAWN_DUP2, 0, 2),
         ]
         script = [
-            "sh",
+            *(["bash", "--norc", "-m"] if under_a_shell else ["sh"]),
             "-c",
-            'cd "$1" && exec "$2" -m xoxo',
+            'cd "$1" && "$2" -m xoxo; exit'
+            if under_a_shell
+            else 'cd "$1" && exec "$2" -m xoxo',
             "sh",
             str(cwd),
             sys.executable,
@@ -791,3 +799,144 @@ def test_ctrl_c_on_fg_of_a_job_ends_its_thread_stage(tmp_path: Path) -> None:
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
         os.close(fd)
+
+
+@contextlib.contextmanager
+def _shell(tmp_path: Path, *markers: str):  # type: ignore[no-untyped-def]
+    """A shell at its first prompt, under a bash: (the bash's pid, the master's fd).
+    At the end its session is killed, and the processes of ``markers``."""
+    import subprocess
+
+    state, env = _pty_env(tmp_path)
+    (state / "ask737.sh").write_text("read x < /dev/tty\necho got $x\n")
+    pid, fd = spawn_on_a_pty(state, env, under_a_shell=True)
+    try:
+        _drive(fd, [b"echo ready\r"])
+        _to_the_prompt(fd, 30)
+        yield pid, fd
+    finally:
+        for marker in markers:
+            subprocess.run(["pkill", "-KILL", "-fx", marker])
+        subprocess.run(["pkill", "-KILL", "-s", str(pid)])  # xoxo too
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+
+
+def _until_shown(fd: int, text: bytes) -> bytes:
+    """What is shown until ``text`` is."""
+    shown, t0 = b"", time.monotonic()
+    while text not in ANSI.sub(b"", shown):
+        assert time.monotonic() - t0 < 10, ANSI.sub(b"", shown)
+        shown += _read_for(fd, 0.1)
+    return ANSI.sub(b"", shown)
+
+
+def _until_prompt_after(fd: int, text: bytes) -> bytes:
+    """What is shown until ``text`` is, with a prompt at the end: a late redraw of the
+    prompt before it is not taken for the next one."""
+    shown, t0 = b"", time.monotonic()
+    while not (text in ANSI.sub(b"", shown) and _at_prompt(shown)):
+        assert time.monotonic() - t0 < 10, ANSI.sub(b"", shown)
+        shown += _read_for(fd, 0.1)
+    return ANSI.sub(b"", shown)
+
+
+@pytest.mark.parametrize(
+    ("command", "mark"),
+    [
+        pytest.param("{}", "741", id="program"),
+        # xonsh waits for it in a thread of its own, and it has a child
+        pytest.param("sh -c '{}; true'", "742", id="sh"),
+    ],
+)
+def test_ctrl_z_under_fg_of_a_thread_job_leaves_it_running(
+    tmp_path: Path, command: str, mark: str
+) -> None:
+    """The terminal stops the job's command too: it is continued, not taken as ended."""
+    first, second = f"sleep 2.{mark}", f"sleep 3.{mark}"  # rows run at once
+    job = f"( {first}; {command.format(second)}; echo fin @($?.returncode) ) &\r"
+    with _shell(tmp_path, first, second) as (_, fd):
+        os.write(fd, job.encode())
+        _to_the_prompt(fd, 10)
+        os.write(fd, b"fg\r")
+        _until_shown(fd, b"( \xe2\x80\xa6 )")
+        _until_running(fd, second)
+        _read_for(fd, 0.5)  # `fg` waits
+        os.write(fd, b"\x1a")
+        _until_prompt_after(fd, b"[1]+ ( \xe2\x80\xa6 ) &")
+        os.write(fd, b"echo status $?\r")
+        _until_prompt_after(fd, b"status 148")
+        os.write(fd, b"jobs\r")
+        _until_prompt_after(fd, b"Running")
+        os.write(fd, b"fg\r")
+        assert b"fin 0" in _until_shown(fd, b"fin ")
+
+
+def test_ctrl_z_of_other_code_does_not_stop_a_thread_job(tmp_path: Path) -> None:
+    """^Z while Python code runs at the prompt also reaches the job's command."""
+    first, second = "sleep 2.739", "sleep 3.739"
+    job = f"( {first}; {second}; echo fin @($?.returncode) ) &\r"
+    with _shell(tmp_path, first, second) as (_, fd):
+        os.write(fd, job.encode())
+        _to_the_prompt(fd, 10)
+        os.write(fd, b"@ print('py', 'on'); __import__('time').sleep(8)\r")
+        _until_shown(fd, b"py on\r")  # the Python code runs
+        _until_running(fd, second)
+        os.write(fd, b"\x1a")
+        assert b"fin 0" in _until_shown(fd, b"fin ")
+
+
+def test_ctrl_c_under_fg_of_a_thread_job_interrupts_it(tmp_path: Path) -> None:
+    marker = "sleep 30.737"
+    with _shell(tmp_path, marker) as (_, fd):
+        os.write(fd, f"( {marker}; echo no ) &\r".encode())
+        _to_the_prompt(fd, 10)
+        os.write(fd, b"fg\r")
+        _until_shown(fd, b"( \xe2\x80\xa6 )")
+        _until_running(fd, marker)
+        _read_for(fd, 0.5)  # `fg` waits
+        _ctrl_c_to_the_prompt(fd)
+        assert not _running(marker)
+        os.write(fd, b"echo status $?\r")
+        shown = _until_prompt_after(fd, b"status 130")
+        os.write(fd, b"jobs; echo @(6 * 7)\r")
+        shown += _until_shown(fd, b"42\r")
+        assert b"Interrupt" not in shown and b"[1]" not in shown, shown
+
+
+def test_a_second_ctrl_c_leaves_a_thread_job_that_does_not_hear_it(
+    tmp_path: Path,
+) -> None:
+    marker = "sleep 40.737"
+    line = (
+        f"( __import__('subprocess').Popen('{marker}'.split()); "
+        "__import__('time').sleep(30); echo fin ) &\r"
+    )
+    with _shell(tmp_path, marker) as (_, fd):
+        os.write(fd, line.encode())
+        _to_the_prompt(fd, 10)
+        _until_running(fd, marker)
+        os.write(fd, b"fg\r")
+        _until_shown(fd, b"( \xe2\x80\xa6 )")
+        _read_for(fd, 0.5)  # `fg` waits
+        os.write(fd, b"\x03")
+        t0 = time.monotonic()
+        while _running(marker):  # the first one arrived
+            assert time.monotonic() - t0 < 10
+            _read_for(fd, 0.1)
+        _ctrl_c_to_the_prompt(fd)
+        os.write(fd, b"jobs\r")
+        _until_prompt_after(fd, b"Running")
+
+
+def test_a_command_of_a_thread_job_reads_the_terminal_under_fg(tmp_path: Path) -> None:
+    before, asking = "sleep 2.738", "sh ask737.sh"
+    with _shell(tmp_path, before, asking) as (_, fd):
+        os.write(fd, f"( {before}; {asking} ) &\r".encode())
+        _to_the_prompt(fd, 10)
+        os.write(fd, b"fg\r")
+        _until_running(fd, asking)
+        os.write(fd, b"hello\r")
+        assert b"got hello" in _until_shown(fd, b"got hello")

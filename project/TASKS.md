@@ -33,7 +33,7 @@ M73, T74, T75, M76, M77 and T78 to T83 are done and reviewed; their tasks: `git 
 
 Jobs that are threads (T84, then T85), then names that read their old value (T86, then T87). Four loose tasks, each one session; the two pairs are independent. Each was tried in a prototype on 2026-12-28, whose results the examples show; not tried: T85, and in T84 `bg`'s message, the forgotten notice and the drain thread. Decisions 8, 215 and 216 have the options. The questions at the end of T84 and T86 block nothing.
 
-## [ ] T84 `fg` and `bg` on a job that is a thread
+## [x] T84 `fg` and `bg` on a job that is a thread
 
 - **Concern**: `( … ) &` and `f &` have a number, but `fg` and `bg` refuse them. `fg` is how one waits for a job, interrupts it, or answers the password that one of its commands asks for.
 - **What the user gets**:

@@ -6,7 +6,13 @@ import sys
 from collections.abc import Sequence
 
 from xoxo.runtime.backend import Backend
-from xoxo.runtime.jobs import JobError, job_line, resolve_job
+from xoxo.runtime.jobs import (
+    BackgroundJobs,
+    JobError,
+    JobRow,
+    job_line,
+    resolve_job,
+)
 
 __all__ = ["bg_builtin", "fg_builtin", "jobs_builtin"]
 
@@ -20,37 +26,43 @@ def jobs_builtin(backend: Backend, args: Sequence[str]) -> Run:
     return "".join(f"{line}\n" for line in lines), None, 0
 
 
-def _target(backend: Backend, name: str, args: Sequence[str]) -> tuple[int, str, str]:
-    """The job `fg` or `bg` (``name``) acts on: its number, mark and command line
-    (no ` &`). Raises ``JobError``. A job in a thread is not one they can act on."""
+def _target(backend: Backend, name: str, args: Sequence[str]) -> tuple[JobRow, str]:
+    """The job `fg` or `bg` (``name``) acts on: its row and command line (no ` &`).
+    Raises ``JobError``."""
     rows = backend.jobs()
-    threads = {str(row.number) for row in rows if row.thread}
-    if len(args) == 1 and args[0].removeprefix("%") in threads:
-        raise JobError(f"{name}: {args[0]}: runs in a thread of the shell, no process")
-    live = [row.number for row in rows if not row.thread]
-    number = resolve_job(name, list(args), live)
+    number = resolve_job(name, list(args), [row.number for row in rows])
     row = next(row for row in rows if row.number == number)
-    return number, row.mark, row.command.removesuffix(" &")
+    return row, row.command.removesuffix(" &")
 
 
-def fg_builtin(backend: Backend, args: Sequence[str]) -> int:
+def fg_builtin(
+    backend: Backend, background: BackgroundJobs, args: Sequence[str]
+) -> int:
     """bash's `fg`: prints the command line, resumes the job in the foreground and
-    gives its status. Registered as a source: it runs on the main thread, which owns
-    the terminal."""
+    gives its status. A job that ended under it is not announced again; one that is
+    threads and goes on gets the line of `bg`. Registered as a source: it runs on the
+    main thread, which owns the terminal."""
     try:
-        number, _, command = _target(backend, "fg", args)
+        row, command = _target(backend, "fg", args)
     except JobError as error:
         print(error, file=sys.stderr)
         return 1
     print(command, flush=True)
-    return backend.resume(number, True)
+    status = backend.resume(row.number, True)
+    if all(other.number != row.number for other in backend.jobs()):
+        background.forget(row.number)
+    elif row.thread:
+        print(f"[{row.number}]+ {command} &", flush=True)
+    return status
 
 
 def bg_builtin(backend: Backend, args: Sequence[str]) -> Run:
     """bash's `bg`: prints `[N]+ command &` and continues the job in the background."""
     try:
-        number, mark, command = _target(backend, "bg", args)
+        row, command = _target(backend, "bg", args)
     except JobError as error:
         return None, f"{error}\n", 1
-    print(f"[{number}]{mark} {command} &", flush=True)
-    return None, None, backend.resume(number, False)
+    if row.state == "Running":
+        return None, f"bg: job {row.number} already in background\n", 0
+    print(f"[{row.number}]{row.mark} {command} &", flush=True)
+    return None, None, backend.resume(row.number, False)

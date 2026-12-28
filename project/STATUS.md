@@ -1,10 +1,11 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- Planned: T84 to T87, from the last two notes of "To plan", which is now empty. Nothing in them waits for an answer. Next: T84 (or T86: the two pairs are independent).
+- T84 is done, not yet reviewed. Next: T85 (or T86: the two pairs are independent). Nothing in T85 to T87 waits for an answer.
 - **Choices**: `disown` of a job that is a thread works, with a warning that leaving xoxo still waits for it (T85); in a function, only the value of `local -x X = v` reads the outer `X`, not the lines before it (decision 216).
+- **T84, beyond its text**: after ^Z the whole process group is continued, not the one command (its own children are stopped too), and also when xonsh waits in a `PopenThread`.
 - **Question** (T84, blocks nothing): `fg` on `( … ) &`, then ^Z: the prompt comes back and the job goes on, as a thread cannot be stopped. Is that right?
 - **Question** (T86, blocks nothing): in a subshell, a name has its outside value until it is assigned, for Python too: `( n = n + 1 )` works. It replaces Python's rule there (design §8.3). Is that right?
-- **Moved to `backlog/agent-proposed.md`**: `jobs` shows every subshell job as `( … )`; `![[[ -f x ]]]` needs a blank before its last `]`.
+- **Moved to `backlog/agent-proposed.md`**: `jobs` shows every subshell job as `( … )`; `![[[ -f x ]]]` needs a blank before its last `]`; `bg` after `kill -STOP`, and a `Stopped` line after `bg`.
 - **Choices** (T78 to T83): `TZ = ZoneInfo(…)` is refused at the assignment, but `EDITOR = [1]`, a global that is a variable by its name alone, still only when a command starts (decision 213); a sourced file's function that reads `__file__` later gets its caller's (decision 214); `r.check_returncode(ok=(1,))` on a status 0 stops the script with status 1, not 0 (`CommandError.exit_status`).
 - **Question** (T78, blocks nothing): is the late error for `EDITOR = [1]` enough? Decision 213 has the options.
 - **To check** (M77): the README on GitHub and the gif (`vhs tools/demo.tape`). "Not POSIX-compatible" is said once, under "What xoxo is not", not in the intro.

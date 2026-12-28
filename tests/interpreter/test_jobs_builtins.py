@@ -6,7 +6,7 @@ from tests.fakes import FakeBackend
 from xoxo.interpreter.builtins.command import command_builtin_run, kind_of
 from xoxo.interpreter.builtins.jobs import bg_builtin, fg_builtin, jobs_builtin
 from xoxo.runtime.definitions import Definition
-from xoxo.runtime.jobs import JobRow
+from xoxo.runtime.jobs import BackgroundJobs, JobRow
 
 
 def two_jobs() -> FakeBackend:
@@ -47,7 +47,7 @@ def test_no_such_job(
 ) -> None:
     backend = FakeBackend()
     if name == "fg":
-        assert fg_builtin(backend, args) == 1
+        assert fg_builtin(backend, BackgroundJobs(), args) == 1
         assert capsys.readouterr().err == message + "\n"
     else:
         assert bg_builtin(backend, args) == (None, message, 1)
@@ -59,7 +59,7 @@ def test_fg_prints_the_command_and_resumes_the_current_job(
 ) -> None:
     backend = two_jobs()
     backend.resume_status = 148
-    assert fg_builtin(backend, []) == 148
+    assert fg_builtin(backend, BackgroundJobs(), []) == 148
     assert capsys.readouterr().out == "vim f\n"
     assert backend.resumed == [(2, True)]
 
@@ -68,7 +68,7 @@ def test_fg_takes_a_job_spec_and_drops_the_ampersand(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     backend = two_jobs()
-    assert fg_builtin(backend, ["%1"]) == 0
+    assert fg_builtin(backend, BackgroundJobs(), ["%1"]) == 0
     assert capsys.readouterr().out == "sleep 30\n"
     assert backend.resumed == [(1, True)]
 
@@ -80,6 +80,72 @@ def test_bg_prints_the_job_line_and_resumes_in_the_background(
     assert bg_builtin(backend, []) == (None, None, 0)
     assert capsys.readouterr().out == "[2]+ vim f &\n"
     assert backend.resumed == [(2, False)]
+
+
+def test_bg_on_a_running_job_says_so_and_leaves_the_current_one(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    backend = two_jobs()
+    said = "bg: job 1 already in background\n"
+    assert bg_builtin(backend, ["%1"]) == (None, said, 0)
+    assert capsys.readouterr().out == ""
+    assert backend.resumed == []
+
+
+class _Ended:
+    """A job's handle that has ended."""
+
+    pids: tuple[int, ...] = ()
+    job_number = 1
+    done = True
+    not_found = None
+    not_found_name = None
+
+    def __init__(self) -> None:
+        self.waited = 0
+
+    def wait(self) -> tuple[int, ...]:
+        self.waited += 1
+        return (0,)
+
+
+# (the job's row after `fg`, status, what `fg` prints, the job is forgotten)
+THREAD_JOBS = [
+    pytest.param([], 0, "( … )\n", True, id="ends"),
+    pytest.param(
+        [JobRow(1, "+", "Running", "( … ) &", thread=True)],
+        148,
+        "( … )\n[1]+ ( … ) &\n",
+        False,
+        id="left",
+    ),
+]
+
+
+@pytest.mark.parametrize(("after", "status", "printed", "forgotten"), THREAD_JOBS)
+def test_fg_on_a_job_that_is_threads(
+    after: list[JobRow],
+    status: int,
+    printed: str,
+    forgotten: bool,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class Resumed(FakeBackend):
+        def resume(self, number: int, foreground: bool) -> int:
+            self.job_rows = after
+            return super().resume(number, foreground)
+
+    backend = Resumed()
+    backend.job_rows = [JobRow(1, "+", "Running", "( … ) &", thread=True)]
+    backend.resume_status = status
+    proc = _Ended()
+    background = BackgroundJobs()
+    background.add(1, proc, "( … )")
+    assert fg_builtin(backend, background, []) == status
+    assert capsys.readouterr().out == printed
+    assert backend.resumed == [(1, True)]
+    assert proc.waited == forgotten
+    assert len(background.reap(backend)) == (not forgotten)
 
 
 # (definitions, kind)

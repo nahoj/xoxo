@@ -635,14 +635,38 @@ sleep 0.5
 echo after
 #> after
 
-# it has no process: `fg` and `bg` do not act on it
-( sleep 2 ) > /dev/null &
+# it has no process: it runs already for `bg`, and `fg` waits for it
+( sleep 1; echo in ) &
 jobs
-fg 2> err || cat err
-bg %1 2> err || cat err
-#> [1]+  Running                 ( … ) > /dev/null &
-#> fg: no current job
-#> bg: %1: runs in a thread of the shell, no process
+bg %1 2> err; cat err
+fg
+echo after
+#> [1]+  Running                 ( … ) &
+#> bg: job 1 already in background
+#> ( … )
+#> in
+#> after
+
+# `fg` gives its status
+( sleep 1; exit 4 ) &
+fg || echo $?
+#> ( … )
+#> 4
+
+# a job of function aliases that are stages
+def f():
+    $ sleep 1
+    $ echo from-f
+def g():
+    $ cat
+    $ echo from-g
+aliases["f"] = f
+aliases["g"] = g
+f | g &
+fg
+#> f | g
+#> from-f
+#> from-g
 
 # a stage inside a subshell starts with what the subshell set
 ( $X = 1; true | { printenv X; } )

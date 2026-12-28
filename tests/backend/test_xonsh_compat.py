@@ -246,6 +246,23 @@ def test_the_job_functions_xoxo_replaces_still_have_the_shape_it_relies_on() -> 
     assert callable(jobs._continue) and callable(jobs.use_main_jobs)
 
 
+def test_what_xoxo_wraps_so_that_ctrl_z_spares_a_thread_job() -> None:
+    """``xonsh_jobtable._install_job_waitpid``: the wait that sees a stop, its copy in
+    ``posix``, what it returns, and ``PopenThread``, which starts itself once it has
+    its process."""
+    from xonsh.procs import jobs, posix
+
+    wait = inspect.unwrap(jobs.proc_untraced_waitpid)
+    parameters = list(inspect.signature(wait).parameters)
+    assert parameters == ["proc", "hang", "task", "raise_child_process_error"]
+    assert posix.proc_untraced_waitpid is jobs.proc_untraced_waitpid
+    assert '{"backgrounded": False, "signal": None, "signal_name": None}' in (
+        inspect.getsource(wait)
+    )
+    source = inspect.getsource(posix.PopenThread.__init__)
+    assert source.index("self.proc = proc =") < source.index("self.start()")
+
+
 def test_a_job_has_the_keys_and_statuses_xoxo_reads(
     xonsh_session: XonshBackend,
 ) -> None:

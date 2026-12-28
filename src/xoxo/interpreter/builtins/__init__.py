@@ -20,6 +20,7 @@ from xoxo.interpreter.builtins.options import Set, Shopt, trace_calling_code
 from xoxo.interpreter.builtins.source import source_file, source_xoxo
 from xoxo.runtime import Session
 from xoxo.runtime.backend import Backend
+from xoxo.runtime.jobs import BackgroundJobs
 
 __all__ = ["define_backend_builtins", "define_builtins"]
 
@@ -36,13 +37,13 @@ def define_builtins(session: Session, backend: Backend) -> None:
     backend.define_trace(trace)
     backend.define_builtin("alias", partial(alias_builtin, backend))
     backend.define_builtin("unalias", partial(unalias_builtin, backend))
-    define_backend_builtins(backend)
+    define_backend_builtins(backend, session.background)
 
 
-def define_backend_builtins(backend: Backend) -> None:
-    """Register the builtins that need the ``Backend`` and nothing else: `command`,
-    `jobs`, `fg`, `bg`."""
+def define_backend_builtins(backend: Backend, background: BackgroundJobs) -> None:
+    """Register the builtins that need the ``Backend`` and the announced jobs:
+    `command`, `jobs`, `fg`, `bg`."""
     backend.define_builtin("command", partial(command_builtin_run, backend))
-    backend.define_source("fg", partial(fg_builtin, backend))
+    backend.define_source("fg", partial(fg_builtin, backend, background))
     backend.define_builtin("jobs", partial(jobs_builtin, backend))
     backend.define_builtin("bg", partial(bg_builtin, backend))

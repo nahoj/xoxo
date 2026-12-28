@@ -18,7 +18,7 @@ class JobRow:
     """A job of the runtime's table, as data. ``mark``: `+`, `-` or a space. ``state``:
     bash's word (`Running`, `Stopped`). ``command``: the command line, with ` &` for
     a running background job. ``thread``: it runs in threads of the shell only, with no
-    process that `fg` or `bg` could act on."""
+    process of its own: it cannot be stopped."""
 
     number: int
     mark: str
@@ -90,6 +90,14 @@ class BackgroundJobs:
 
     def add(self, number: int, proc: Proc, cmd: str) -> None:
         self._jobs.append(_Announced(number, proc, cmd))
+
+    def forget(self, number: int) -> None:
+        """Job ``number`` is not to be reported (`fg` saw it end). If it has ended,
+        its statuses are read, as ``reap`` does."""
+        for job in [j for j in self._jobs if j.number == number]:
+            self._jobs.remove(job)
+            if job.proc.done:
+                job.proc.wait()
 
     def reap(self, backend: Backend) -> Sequence[str]:
         """The notice of each job that ended since the last call, oldest first. Reads

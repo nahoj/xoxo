@@ -395,10 +395,10 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 - it sees what the shell does later to the environment and to globals (Python objects are shared)
 - its stdout and stderr stay where the shell's were at its start: a later capture or redirection does not take them. A program of it still has a terminal as its stdout, when the shell's was one. To keep this, a file that is one of them is from then on appended to, by the shell too. A socket, which cannot be opened again, is not kept: the job writes where the shell writes at the time
 - its stdin is `/dev/null` unless redirected, as for a background command of a bash script
-- `fg` and `bg` do not act on it, and there is nothing for `kill` to signal: kill its commands by pid
-- ^Z does not stop it. A ^C during Python code at the prompt sends `SIGINT` to its commands, but does not stop its Python code
+- `fg` waits for it and gives its status. ^C then interrupts it as a foreground stage (below), with the status 130; if it goes on, as after a `time.sleep` or a blocking read, a second ^C gives the prompt back and leaves it in the background. `bg` has nothing to do: it runs already. There is nothing for `kill` to signal: kill its commands by pid
+- ^Z does not stop it: under `fg` it gives the prompt back (status 148) and the job goes on. A ^C during Python code at the prompt or under `fg` also sends `SIGINT` to the commands of the other such jobs, but does not stop their Python code
 - leaving xoxo waits for it to end
-- a program of it that opens the terminal itself (`sudo`, `ssh`) competes with the prompt
+- a program of it that opens the terminal itself (`sudo`, `ssh`) competes with the prompt, until `fg` gives it the terminal alone
 
 A [`Job`](../python_api.g.md#job) is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors (use `.wait()` or `![…]`), so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
 

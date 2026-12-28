@@ -22,7 +22,7 @@ alias nope                # alias: nope: not found, status 1
 
 ### `bg`
 
-xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` are accepted.
+xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` are accepted. On a job that runs already, as one that is threads always does: `bg: job 1 already in background`, status 0.
 
 ```xoxo
 bg %1                     # resumes the stopped job 1 in the background
@@ -99,7 +99,7 @@ exit                      # with the status of the last command
 
 ### `fg`
 
-xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#fg): it prints the command, gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`.
+xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#fg): it prints the command, gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`. A [job that is threads](language/reference.md#background) has no process to continue: `fg` waits for it, and ^Z or a second ^C leave it running.
 
 ```xoxo
 fg %1                     # prints the job's command and waits for it

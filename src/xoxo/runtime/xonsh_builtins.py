@@ -41,6 +41,7 @@ from xoxo.runtime.xonsh_jobtable import (
     job_state,
     live_jobs,
     status,
+    wait_for_threads,
 )
 
 __all__ = ["REMOVED_ALIASES", "Builtins"]
@@ -72,10 +73,28 @@ def job_rows() -> list[JobRow]:
     return rows
 
 
+def _wait_for_thread_job(number: int, pipeline: Any) -> int:
+    """`fg` on a job that is threads, which xonsh's `resume_job` cannot take."""
+    tasks = xonsh_jobs.get_tasks()
+    tasks.remove(number)
+    tasks.appendleft(number)  # the current job
+    if (left := wait_for_threads(pipeline)) is not None:
+        return left
+    drain = getattr(pipeline, "xoxo_drain", None)
+    if drain is not None:
+        drain.join()
+    return status(pipeline.pipestatus[-1])
+
+
 def resume_job(number: int, foreground: bool) -> int:
-    """``Backend.resume``: xonsh's `resume_job` with its own job print silenced."""
+    """``Backend.resume``: xonsh's `resume_job` with its own job print silenced. A job
+    that is threads runs already: only the foreground means something."""
     with xonsh_jobs.use_main_jobs():
         job = xonsh_jobs.get_jobs()[number]
+        if not job["pids"]:  # ``add_thread_job``
+            if not foreground:
+                return 0
+            return _wait_for_thread_job(number, job["pipeline"])
         SILENT.on = True
         reached = THREAD_PROCS.reached
         if foreground:  # ^C reaches the job's stages

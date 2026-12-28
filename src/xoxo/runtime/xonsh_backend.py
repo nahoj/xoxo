@@ -167,6 +167,7 @@ class XonshProc:
         in `end()`, which a background job reaches only at `wait`: until then the output
         of a callable alias (a thread of xonsh's, writing to a pipe) is not read."""
         self._drain = threading.Thread(target=self._copy_output, daemon=True)
+        self._pipeline.xoxo_drain = self._drain  # `fg` waits for it too
         self._drain.start()
 
     def _copy_output(self) -> None:

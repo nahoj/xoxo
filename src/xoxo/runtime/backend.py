@@ -234,8 +234,10 @@ class Backend(Protocol):
 
     def resume(self, number: int, foreground: bool) -> int:
         """Continue job ``number`` (one of ``jobs``) in the foreground, waiting for it,
-        or in the background. Prints nothing. The status of the job's last command
-        after a foreground resume (130 after ^C, 148 if stopped again), else 0."""
+        or in the background. Prints nothing of the job's. The status of the job's
+        last command after a foreground resume (130 after ^C, 148 if stopped again),
+        else 0. A job that is threads runs already: in the foreground it is waited for,
+        and 130 (a second ^C) or 148 (^Z) say that it goes on."""
         ...
 
     def stopped_jobs(self) -> int:

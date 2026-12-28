@@ -160,13 +160,14 @@ def isolated_home(
 @pytest.fixture(scope="session")
 def xonsh_session(isolated_home: Path) -> "XonshBackend":
     """The process's one xonsh session, booted once (about 0.4 s)."""
+    from xoxo.runtime.jobs import BackgroundJobs
     from xoxo.runtime.xonsh_backend import XonshBackend
 
     assert os.environ["HOME"] == str(isolated_home)
     from xoxo.interpreter.builtins import define_backend_builtins
 
     backend = XonshBackend({"__name__": "__main__"})
-    define_backend_builtins(backend)  # `jobs`, `fg`, `bg`, `command`
+    define_backend_builtins(backend, BackgroundJobs())  # `jobs`, `fg`, `bg`, `command`
     return backend
 
 

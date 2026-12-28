@@ -1006,10 +1006,17 @@ def test_fg_and_bg_errors_are_bashs_with_status_1(
 def test_bg_prints_the_job_and_returns_0(
     xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
 ) -> None:
+    from xonsh.procs import jobs as xonsh_jobs
+
     proc = xonsh_session.start([Command(("sleep", "0.2"))], background=True)
+    number = proc.job_number
+    assert number is not None
     capfd.readouterr()
-    assert run(xonsh_session, Command(("bg", f"%{proc.job_number}"))) == (0,)
-    assert capfd.readouterr().out == f"[{proc.job_number}]+ sleep 0.2 &\n"
+    assert run(xonsh_session, Command(("bg", f"%{number}"))) == (0,)
+    assert capfd.readouterr().err == f"bg: job {number} already in background\n"
+    xonsh_jobs.get_jobs()[number]["status"] = "stopped"
+    assert run(xonsh_session, Command(("bg", f"%{number}"))) == (0,)
+    assert capfd.readouterr().out == f"[{number}]+ sleep 0.2 &\n"
     proc.wait()
 
 

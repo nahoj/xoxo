@@ -2,7 +2,8 @@
 xonsh's own handling does not (``ThreadProcs``).
 
 Shared by the backend (starting a pipeline, the notices before a prompt), by the job
-builtins (`jobs`, `fg`, `bg`, in ``xonsh_builtins``) and by the function aliases
+builtins (`jobs`, `fg`, `bg`, in ``xonsh_builtins``, which waits here for a job that is
+threads) and by the function aliases
 (``xonsh_aliases``). Reserved to those three.
 """
 
@@ -13,12 +14,16 @@ import itertools
 import os
 import shlex
 import signal
+import sys
+import termios
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
+from xonsh.built_ins import XSH
 from xonsh.procs import jobs as xonsh_jobs
+from xonsh.procs import posix as xonsh_posix
 from xonsh.procs.pipelines import CommandPipeline
 from xonsh.procs.proxies import ProcProxyThread
 
@@ -107,7 +112,8 @@ def name_job(number: int, line: str) -> None:
 def add_thread_job(pipeline: Any, command: str) -> None:
     """The job of a background pipeline of threads only (`( L ) &`, `f &`), which
     xonsh leaves out of its table: put there, it has a number and `jobs` lists it. It
-    has no process of its own: no pid and no process group to signal."""
+    has no process of its own: no pid and no process group to signal, so `fg` waits
+    for its threads (``wait_for_threads``) and there is nothing for `bg` to do."""
     xonsh_jobs.add_job(
         {
             "cmds": [command],
@@ -364,10 +370,135 @@ class ThreadProcs:
 THREAD_PROCS = ThreadProcs()
 
 
+class _Suspended(Exception):
+    """^Z during ``wait_for_threads``."""
+
+
+@contextlib.contextmanager
+def _ctrl_z() -> Iterator[Callable[[], None]]:
+    """In the interactive shell, ^Z raises ``_Suspended`` in the block. Gives what
+    sets the terminal's suspend character to ^Z again: a ``PopenThread`` of xonsh's
+    disables it, also one that the job starts meanwhile. Without a terminal it does
+    nothing."""
+    if not XSH.env.get("XONSH_INTERACTIVE"):
+        yield lambda: None
+        return
+
+    def suspend(signum: int, frame: object) -> None:
+        raise _Suspended
+
+    found: list[Any] = []  # the character before the first change
+
+    def enable() -> None:
+        with contextlib.suppress(termios.error):
+            mode = termios.tcgetattr(0)
+            character = mode[6][termios.VSUSP]
+            if character != b"\x1a":
+                found[:] = found or [character]
+                mode[6][termios.VSUSP] = b"\x1a"
+                termios.tcsetattr(0, termios.TCSANOW, mode)
+
+    old = signal.signal(signal.SIGTSTP, suspend)
+    try:
+        enable()
+        yield enable
+    finally:
+        signal.signal(signal.SIGTSTP, old)
+        # a disabled one was a ``PopenThread``'s doing, which may have ended since:
+        # putting it back would leave the shell with no ^Z
+        if found and found[0] != b"\x00":
+            with contextlib.suppress(termios.error):
+                mode = termios.tcgetattr(0)
+                mode[6][termios.VSUSP] = found[0]
+                termios.tcsetattr(0, termios.TCSANOW, mode)
+
+
+def wait_for_threads(pipeline: Any) -> int | None:
+    """`fg` on a job that is threads: wait for them, on the main thread. None when all
+    have ended; 130 or ``STOPPED`` when the user left, the job going on.
+
+    The first ^C interrupts the job as a foreground stage (its commands, in xoxo's
+    process group, got the terminal's SIGINT already) and the wait goes on; the second
+    leaves. ^Z leaves: a thread cannot be stopped, so the commands that the terminal
+    stopped are continued."""
+    threads = [p for p in pipeline.procs if isinstance(p, ProcProxyThread)]
+    interrupted = False
+    left = None
+    with _ctrl_z() as keep_ctrl_z:
+        while True:
+            try:
+                keep_ctrl_z()
+                running = [t for t in threads if t.is_alive()]
+                if not running:
+                    break
+                running[0].join(_TURN)
+            except KeyboardInterrupt:
+                if interrupted:
+                    left = 128 + signal.SIGINT
+                    break
+                interrupted = True
+                THREAD_PROCS.interrupt_threads(THREAD_PROCS.job(pipeline))
+            except _Suspended:
+                os.killpg(os.getpgrp(), signal.SIGCONT)
+                left = STOPPED
+                break
+    if interrupted or left is not None:
+        print(file=sys.stderr)  # after the terminal's `^C` or `^Z`
+    return left
+
+
+def _install_job_waitpid(in_stage: Callable[[], bool]) -> None:
+    """The terminal's ^Z also stops the commands of a `&` job that is threads, and the
+    thread that waits for one would take it as ended with status 148 and run the next.
+    For such a job, a command stopped by SIGTSTP is continued and the wait goes on.
+    Its whole process group is: what the command started is stopped too, and a job's
+    processes are in xoxo's group."""
+    original = xonsh_jobs.proc_untraced_waitpid
+
+    def in_job_thread() -> bool:
+        return in_stage() and THREAD_PROCS.order() < 0
+
+    @functools.wraps(original)
+    def proc_untraced_waitpid(
+        proc: Any,
+        hang: bool,
+        task: Any = None,
+        raise_child_process_error: bool = False,
+    ) -> Any:
+        while True:
+            info = original(proc, hang, task, raise_child_process_error)
+            stopped = info["backgrounded"] and info["signal"] == signal.SIGTSTP
+            # ``xoxo_job``: asked by a ``PopenThread``, which is no stage's thread
+            popen = getattr(proc, "proc", proc)
+            if not (stopped and (getattr(popen, "xoxo_job", False) or in_job_thread())):
+                return info
+            os.killpg(os.getpgrp(), signal.SIGCONT)
+            proc.suspended = False
+            proc.signal = None
+            if task is not None:
+                task["status"] = "running"
+            if not hang:  # as when nothing has changed
+                return {"backgrounded": False, "signal": None, "signal_name": None}
+
+    xonsh_jobs.proc_untraced_waitpid = proc_untraced_waitpid
+    xonsh_posix.proc_untraced_waitpid = proc_untraced_waitpid  # imported by name
+
+    start = xonsh_posix.PopenThread.start
+
+    # ``PopenThread.__init__`` calls it, in the thread that starts the command.
+    @functools.wraps(start)
+    def start_marked(thread: Any) -> None:
+        thread.proc.xoxo_job = in_job_thread()
+        start(thread)
+
+    xonsh_posix.PopenThread.start = start_marked
+
+
 def install_thread_procs(in_stage: Callable[[], bool]) -> None:
     """Have ``THREAD_PROCS`` see the pipelines that a stage's thread starts
     (``in_stage()`` is true in that thread), end and follow the foreground ones of the
-    main thread, and hear the ^C that the main thread gets while a stage runs."""
+    main thread, hear the ^C that the main thread gets while a stage runs, and keep a
+    `&` job's commands going after ^Z."""
     original = xonsh_jobs.add_job
     if getattr(original, "xoxo_wrapped", False):
         return
@@ -381,6 +512,7 @@ def install_thread_procs(in_stage: Callable[[], bool]) -> None:
 
     add_job.xoxo_wrapped = True  # type: ignore[attr-defined]
     xonsh_jobs.add_job = add_job
+    _install_job_waitpid(in_stage)
 
     signal_int = ProcProxyThread._signal_int
 
