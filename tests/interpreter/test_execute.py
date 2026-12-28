@@ -384,6 +384,15 @@ def test_file_is_the_absolute_path_of_the_script(
     assert "__file__" not in session.namespace
 
 
+def test_a_refused_status_of_an_earlier_line_is_the_status_at_the_prompt() -> None:
+    _, session = make((2,))
+    for text, status in (("r = ![false]", 0), ("r.check_returncode(ok=(0, 1))", 2)):
+        assert run_source(session, SourceFile("<test>", text), interactive=True) == (
+            status
+        )
+        assert session.last_result.returncode == status
+
+
 def test_a_refused_success_is_a_failure_at_the_prompt() -> None:
     _, session = make((0,))
     text = "r = ![true]\nr.check_returncode(ok=(1,))"

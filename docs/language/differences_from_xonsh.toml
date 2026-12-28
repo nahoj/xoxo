@@ -955,6 +955,15 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "`__file__` and `__name__` in a file that runs"
+xonsh = "`__file__` is the path as typed; in a file run by `source`, `__name__` is its absolute path"
+xoxo = "`__file__` is the absolute path; `__name__` is always `__main__`"
+reasons = ["python"]
+decisions = [214]
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "script arguments"
 xonsh = "`$ARGS`, `$ARG0`…, `sys.argv`"
 xoxo = "`sys.argv`"

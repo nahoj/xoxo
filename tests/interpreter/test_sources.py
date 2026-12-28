@@ -417,13 +417,9 @@ def test_a_foreign_file_sourced_in_a_subshell(shell: str, tmp_path: Path) -> Non
     assert done.stdout == "yes sourced\nhi\nno\nno-fali\n", done.stderr
 
 
-# `__file__` of a script and of the files it sources (decision 214). Each prints the
-# base name, `@(…)` being what the file that runs sees.
-SHOW = "@ print(__file__.removeprefix({here!r}))\n"
-
-
 def test_file_is_the_file_that_runs(tmp_path: Path) -> None:
-    show = SHOW.format(here=f"{tmp_path}/")
+    """`__file__` of a script and of the files it sources (decision 214)."""
+    show = f"@ print(__file__.removeprefix({f'{tmp_path}/'!r}))\n"
     files = {
         "s.xo": (
             f"{show}source a.xo\n{show}"

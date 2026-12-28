@@ -434,7 +434,7 @@ a = g(f(yield_))
 def gen(): got = (yield "ab" |> str.upper); print(got)
 g = gen()
 print(next(g))
-try: g.send((yield_ := "sent"))
+try: g.send("sent")
 except StopIteration: pass
 #> AB
 #> sent

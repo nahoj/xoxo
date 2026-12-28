@@ -16,6 +16,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 ## Polish candidates
 
+- **`![[[ -f x ]]]`** (found reviewing T83): "unclosed `[[`"; a blank is needed before the last `]`, though `$([[ -f x ]])` needs none. The `]]` that closes a test may be followed by `;&|)<>` (`_AFTER_CLOSER`, `syntax/scan_test.py`), not by the `]` of a form around it. `[[ a]] ]]` must stay as it is.
 - **`export` as an operand** (T73.9): it is highlighted as a command and `X=word` after it as a plain word (`syntax/highlight.py`), and completion does not know `X` before the line runs (`syntax/bound_names.py`). Set aside: the task kept the scanner's tokens.
 - **A thread job's Python writes to descriptors** (T72.5): `os.system` or `os.write` in a function alias run with `&` follows the shell's descriptors; only `print` and its commands keep the job's. Set aside in M73: it follows from decision 206 (no descriptor table per thread).
 - **A job sees what the shell assigns after its start** (found designing T67): `$X = "a"`, then `( sleep 0.5; echo $X ) &`, then `$X = "b"` prints `b`; bash prints `a`. A job copies the layers, the shell and process variables, and (T67) the exported globals that are lists; the other variables of the store and the other exported globals are read live. `Fork` (`xoxo/runtime/subshell.py`) could copy them by value too, but a layer that holds a global's name turns on the slow guard of global reads in the whole process while the job runs. Set aside in M73: that cost, for a behaviour that the reference states (Background).

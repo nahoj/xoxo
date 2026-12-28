@@ -59,7 +59,7 @@ def run_source(
         )
         if hint is not None and isinstance(error, XoxoSyntaxError):
             print(hint, file=sys.stderr)
-        if interactive and (status := _status_after(error)) is not None:
+        if interactive and (status := _status_after(session, error)) is not None:
             session.last_result = status
         return _status_of(error)
     return session.last_result.returncode
@@ -88,16 +88,18 @@ def _status_of(error: Exception) -> int:
     return 2 if isinstance(error, AliasError) else 1
 
 
-def _status_after(error: Exception) -> Result | None:
+def _status_after(session: Session, error: Exception) -> Result | None:
     """What `$?` becomes after an error reported at the interactive top level, or None
     to leave it (interim: the PO may choose another rule; this is the
     one function to change). A run-time error that is not a failed command is
-    `<returncode=1>`; a failed command's ``Result`` is already `$?`; a syntax error ran
+    `<returncode=1>`; a failed command's ``Result`` is already `$?`, unless
+    ``check_returncode`` raised for one of an earlier line; a syntax error ran
     nothing."""
     if isinstance(error, XoxoSyntaxError):
         return None
     if isinstance(error, CommandError) and error.result.returncode != 0:
-        return None
+        already = session.last_result.returncode == error.result.returncode
+        return None if already else error.result
     if isinstance(error, AliasError):
         return Result(2, (2,))
     return Result(1, (1,))

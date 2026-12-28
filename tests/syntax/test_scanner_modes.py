@@ -52,6 +52,12 @@ P_FORMS = [
     ("x = ![ls *.[ch]]",
      f"{P} PY[x] PY[=] RESULT_OPEN[![] {S} W_TEXT[ls] W_TEXT[*.[ch]] CLOSE[]]"),
     ("![ls].err", f"{P} RESULT_OPEN[![] {S} W_TEXT[ls] CLOSE[]] PY[.] PY[err]"),
+    # the first word of the body ends at its `]`, and not at one of its own
+    ("![ls].f()",
+     f"{P} RESULT_OPEN[![] {S} W_TEXT[ls] CLOSE[]] PY[.] PY[f] PY_OPEN[(] PY_CLOSE[)]"),
+    ("![x[0].f()]",
+     f"{P} RESULT_OPEN[![] {P} PY[x] PY_OPEN[[] PY[0] PY_CLOSE[]] PY[.] PY[f]"
+     " PY_OPEN[(] PY_CLOSE[)] CLOSE[]]"),
     ("x = $[ls]",
      f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] {S} W_TEXT[ls] CLOSE[]]"),
     ("$[ls]", f"{P} UNCAPTURED_OPEN[$[] {S} W_TEXT[ls] CLOSE[]]"),

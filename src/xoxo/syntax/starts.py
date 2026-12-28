@@ -153,6 +153,8 @@ def classify_statement(
         mode, declaration = found
         return Start(mode, declaration=declaration)
     word_end = _first_word_end(text, pos)
+    if closer == "]":  # `![make].check_returncode()`: the word is `make`
+        word_end = _body_end(text, pos, word_end)
     # Rule 4: assignment (OPEN-1).
     if _is_assignment(text, word_end, eof_is_eol):
         return Start(Mode.P)
@@ -426,6 +428,25 @@ def _first_word_end_slow(text: str, pos: int) -> int:
         else:
             i += 1
     return min(i, n)
+
+
+def _body_end(text: str, pos: int, word_end: int) -> int:
+    """The offset of the `]` that no `[` of the first word opens, which closes the body
+    around the statement; ``word_end`` if the word has none."""
+    depth, i = 0, pos
+    while i < word_end:
+        char = text[i]
+        if char == "\\":
+            i += 2
+            continue
+        if char in "'\"":
+            i = _skip_quoted(text, i)
+            continue
+        if char == "]" and depth == 0:
+            return i
+        depth += (char == "[") - (char == "]")
+        i += 1
+    return word_end
 
 
 def _skip_quoted(text: str, start: int) -> int:

@@ -293,3 +293,10 @@ echo not-reached
 ![sh -c 'exit 1'].check_returncode(ok=(0, 1))
 echo ok
 #> ok
+
+# the `(` after the `]` does not make the one word of the body Python
+![false].check_returncode(ok=(0, 1))
+$[false].check_returncode(ok=(0, 1))
+![/bin/false].check_returncode()
+echo not-reached
+#? 1
