@@ -113,7 +113,7 @@ R1 to R3 were tried together in a prototype by hand (2026-12-28), with the resul
   - What: with `f` a function alias `while True: try: $ sleep 7`, `except KeyboardInterrupt: $ echo caught`: `f &`, `fg`, ^C (`caught`), ^Z. The job dies with `sleep 7: exit status 148`. `ThreadProcs.interrupt_threads` takes the thread out of `_threads`, so `order()` no longer gives the job's negative order and `in_job_thread` is false.
   - Where: `runtime/xonsh_jobtable.py`, `ThreadProcs`: `interruptible` also sets the order in a `threading.local`, deleted in its `finally`; `order()` reads that one. `_threads` only says which threads `interrupt` may still take.
   - Proof: a pty row with this scenario: after ^Z, `[1]+ f &`, and `jobs` says `Running`. Fails today.
-- [ ] R3 ^Z under `fg` sets a flag instead of raising
+- [x] R3 ^Z under `fg` sets a flag instead of raising
   - What: a second ^Z that arrives while the first is handled, or while `_ctrl_z` puts things back, raises `_Suspended` out of `wait_for_threads`.
   - Where: `runtime/xonsh_jobtable.py`: the handler of `_ctrl_z` records the key; what `_ctrl_z` gives returns whether it was pressed; `wait_for_threads` checks it at each turn (`_TURN` is 50 ms), then sends `SIGCONT` and leaves with `STOPPED`. `_Suspended` goes.
   - Proof: the existing ^Z rows pass (loop under load: Conventions, Flaky tests).

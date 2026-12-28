@@ -12,6 +12,7 @@ DRAFT, deliberately incomplete: lessons kept from the M2–M14 reviews, no proce
 ## Flaky rows
 
 - A flaky row is a measurement to make, not a verdict. Run the case alone, in a loop, under load, before calling it noise. (`(2, 0, 0)` was a real lost exit status, M11.)
+- A pty row finds and kills its processes by command line, machine-wide: the full run beside a loop must leave out the looped rows (`--ignore=tests/e2e/test_pty.py`), or each run kills the other's.
 - Repeating the full suite on a quiet machine does not find load-dependent failures: M19's sixteen full runs found nothing, while M18's jedi deadline failed 2 times out of 3 at load 16–18 and passed at load 5. Check a flaky fix by looping the row itself with a full run beside it (Conventions, "Flaky tests").
 - A thread a test starts and does not wait for is state shared with the next test. A timeout in a test leaves such a thread: the answer is late, not cancelled (M12).
 - A guard added to a fixture for one race can reopen the race it was for: rerun the fixture's own criterion after changing it (M13).

@@ -386,22 +386,22 @@ class ThreadProcs:
 THREAD_PROCS = ThreadProcs()
 
 
-class _Suspended(Exception):
-    """^Z during ``wait_for_threads``."""
-
-
 @contextlib.contextmanager
-def _ctrl_z() -> Iterator[Callable[[], None]]:
-    """In the interactive shell, ^Z raises ``_Suspended`` in the block. Gives what
-    sets the terminal's suspend character to ^Z again: a ``PopenThread`` of xonsh's
-    disables it, also one that the job starts meanwhile. Without a terminal it does
-    nothing."""
+def _ctrl_z() -> Iterator[Callable[[], bool]]:
+    """In the interactive shell, records a ^Z during the block. Gives what says whether
+    one came, and sets the terminal's suspend character to ^Z again: a ``PopenThread``
+    of xonsh's disables it, also one that the job starts meanwhile. Without a terminal
+    no ^Z comes."""
     if not XSH.env.get("XONSH_INTERACTIVE"):
-        yield lambda: None
+        yield lambda: False
         return
 
+    pressed = False
+
+    # not an exception: a second ^Z would raise it anywhere
     def suspend(signum: int, frame: object) -> None:
-        raise _Suspended
+        nonlocal pressed
+        pressed = True
 
     found: list[Any] = []  # the character before the first change
 
@@ -414,10 +414,14 @@ def _ctrl_z() -> Iterator[Callable[[], None]]:
                 mode[6][termios.VSUSP] = b"\x1a"
                 termios.tcsetattr(0, termios.TCSANOW, mode)
 
+    def check() -> bool:
+        enable()
+        return pressed
+
     old = signal.signal(signal.SIGTSTP, suspend)
     try:
         enable()
-        yield enable
+        yield check
     finally:
         signal.signal(signal.SIGTSTP, old)
         # a disabled one was a ``PopenThread``'s doing, which may have ended since:
@@ -440,10 +444,13 @@ def wait_for_threads(pipeline: Any) -> int | None:
     threads = [p for p in pipeline.procs if isinstance(p, ProcProxyThread)]
     interrupted = False
     left = None
-    with _ctrl_z() as keep_ctrl_z:
+    with _ctrl_z() as ctrl_z:
         while True:
             try:
-                keep_ctrl_z()
+                if ctrl_z():
+                    os.killpg(os.getpgrp(), signal.SIGCONT)
+                    left = STOPPED
+                    break
                 running = [t for t in threads if t.is_alive()]
                 if not running:
                     break
@@ -454,10 +461,6 @@ def wait_for_threads(pipeline: Any) -> int | None:
                     break
                 interrupted = True
                 THREAD_PROCS.interrupt_threads(THREAD_PROCS.job(pipeline))
-            except _Suspended:
-                os.killpg(os.getpgrp(), signal.SIGCONT)
-                left = STOPPED
-                break
     if interrupted or left is not None:
         print(file=sys.stderr)  # after the terminal's `^C` or `^Z`
     return left
