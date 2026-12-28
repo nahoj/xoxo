@@ -76,6 +76,22 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"@ (x |> f |> .a.{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.a.", ("x", "f"), ()),
     (f"@ $(ls) |> .strip() |> .{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = __xoxo_v0__.strip()\nit = __xoxo_v1__\nit.", (), ()),
     (f"@ $HOME |> f |> .{CURSOR}", "__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("f",), (("__xoxo_s0__", "HOME"),)),
+    # arrow lambdas: a stage one that reads its parameter, at the cursor
+    (f"@ x |> y => g(y).{CURSOR}", "__xoxo_v0__ = x\ny = __xoxo_v0__\ng(y).", ("x", "g"), ()),
+    (f"@ x |> x => x.a.{CURSOR}", "__xoxo_v0__ = x\nx = __xoxo_v0__\nx.a.", ("x",), ()),
+    (f"ls |> => _[0].{CURSOR}", "__xoxo_v0__: str\n_ = __xoxo_v0__\n_[0].", (), ()),
+    (f"ls |> (x => x[0].{CURSOR}", "__xoxo_v0__: str\nx = __xoxo_v0__\nx[0].", (), ()),
+    (f"ls |> .splitlines() |> x => x[0].st{CURSOR}", "__xoxo_v0__: str\n__xoxo_v1__ = __xoxo_v0__.splitlines()\nx = __xoxo_v1__\nx[0].st", (), ()),
+    (f"@ a |> x => x.b() |> y => y.c().{CURSOR}", "__xoxo_v0__ = a\n__xoxo_v1__ = (lambda x: x.b())(__xoxo_v0__)\ny = __xoxo_v1__\ny.c().", ("a",), ()),
+    (f"for p in ps: p |> x => x.a.{CURSOR}", "for p in ps:\n    __xoxo_v0__ = p\n    x = __xoxo_v0__\n    x.a.", ("ps",), ()),
+    # … and before the cursor: a function applied to the value
+    (f"@ $(ls) |> x => x.split() |> .{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = (lambda x: x.split())(__xoxo_v0__)\nit = __xoxo_v1__\nit.", (), ()),
+    (f"@ a |> => _ + b |> .{CURSOR}", "__xoxo_v0__ = a\n__xoxo_v1__ = (lambda _=None: _ + b)(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("a", "b"), ()),
+    (f"@ a |> (x, y=c) => x > y |> .{CURSOR}", "__xoxo_v0__ = a\n__xoxo_v1__ = (lambda x, y=c: x > y)(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("a", "c"), ()),
+    (f"for p in xs |> x => x.y(): p.{CURSOR}", "__xoxo_v0__ = xs\n__xoxo_v1__ = (lambda x: x.y())(__xoxo_v0__)\nfor p in __xoxo_v1__:\n    p.", ("xs",), ()),
+    # elsewhere, a `lambda`
+    (f"@ (=> _)(a).{CURSOR}", "(lambda _=None: _)(a).", ("a",), ()),
+    (f"@ (() => a)().{CURSOR}", "(lambda : a)().", ("a",), ()),
     # the headers of the line before the statement (M9)
     (f"for p in ps: p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),
     (f"with open(f) as fh: for line in fh: print(line.st{CURSOR}", "with open(f) as fh:\n    for line in fh:\n        line.st", ("open", "f"), ()),

@@ -175,7 +175,7 @@ The position comes from the text before the cursor, with no guessing and nothing
   - environment variables
 - Python (after `@ `, `@(`, `|>`, `<|`, in a block)
   - names and attributes
-- after `|> .` when the left side is Unix, and after `$(…).`
+- after `|> .`, `|> x => x.` or `|> => _.` when the left side is Unix, and after `$(…).`
   - `str` attributes
 - after `![…].`
   - `Result` attributes

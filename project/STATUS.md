@@ -1,5 +1,5 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- M76 (arrow lambdas, `it` dropped): T76.1 and T76.2 are built (arrow lambdas compile), not reviewed. The other notes under "To plan" there are still to plan.
+- M76 (arrow lambdas, `it` dropped): T76.1 to T76.3 are built (arrow lambdas compile and complete), not reviewed. The other notes under "To plan" there are still to plan.
 - **Choices**: `|> .name` stays next to the lambdas; `|> => _.upper()` needs no parentheses, as in Coconut (M76, Design).
 - **Question** (blocks nothing), M76: does a lambda that is a stage end at the next value pipe (what the tasks build), or take the rest of the chain, as in Coconut?

@@ -104,6 +104,8 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ("@ s |> str.upper |> .sp", {"s": "x"}, {}, {"split", "splitlines"}),
     ("@ x |$ wc |> .st", {"x": "a"}, {}, {"startswith", "strip"}),
     ("@ $(ls) |> .split() |> it[0].up", {}, {}, {"upper"}),
+    ("ls |> .splitlines() |> x => x[0].st", {}, {}, {"startswith", "strip"}),
+    ("$(ls) |> x => x.split() |> .app", {}, {}, {"append"}),
     ("@ p |> Path |> .parent |> .na", {"p": "x", "Path": Path}, {}, {"name"}),
     ("y = len(x).bit", {"x": "s"}, {}, {"bit_length"}),
     ("if len(x).bit", {"x": "s"}, {}, {"bit_length"}),

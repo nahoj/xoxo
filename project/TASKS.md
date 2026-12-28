@@ -128,7 +128,7 @@ if $ whoami |> u => u == "root": print("careful")
 - **Done**: the suite, seeds 1–6.
 - **Files**: the three above, `sexpr.py`, tests, docs, `decisions.md`.
 
-### [ ] T76.3 Completion knows the parameter of a stage lambda
+### [x] T76.3 Completion knows the parameter of a stage lambda
 
 - **Concern**: `completion/analyze_p.py`, `completion/shadow.py`. After `ls |> x => x.sp` Tab should offer `str`'s methods, as `ls |> it.sp` does today. `it` itself still works until T76.4.
 - **Do**:

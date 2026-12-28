@@ -13,7 +13,7 @@ from xoxo.syntax.scan_pforms import operand_follows
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import BODY_OPENERS, Mode, Tok, Token
 
-__all__ = ["Arrow", "arrows"]
+__all__ = ["Arrow", "arrows", "parameter_names"]
 
 _BLANK = frozenset({Tok.CONT, Tok.COMMENT})
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
@@ -67,6 +67,28 @@ def arrows(text: str, tokens: list[Token]) -> list[Arrow]:
             stages.append(arrow.end)
         out.append(arrow)
     return out
+
+
+def parameter_names(text: str, tokens: list[Token], arrow: Arrow) -> list[str]:
+    """The names of the parameters of ``arrow``, in order; `_` for an implicit one."""
+    if not arrow.params:
+        return ["_"]
+    if len(arrow.params) == 1:
+        return [_text(text, tokens[arrow.params.start])]
+    names: list[str] = []
+    depth, previous = 0, ""
+    for token in (tokens[i] for i in arrow.params):
+        if token.kind in _BLANK:
+            continue
+        word = _text(text, token)
+        if token.kind in _OPENERS:
+            depth += 1
+        elif token.kind in _CLOSERS:
+            depth -= 1
+        elif depth == 1 and previous in ("(", ",", "*", "**") and _is_name(text, token):
+            names.append(word)
+        previous = word
+    return names
 
 
 def _arrow(
