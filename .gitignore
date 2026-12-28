@@ -8,4 +8,4 @@ __pycache__/
 .venv-py313/
 _site/
 # Notes to a running workflow (.claude/workflows/xoxo-milestones.js)
-/project/INBOX*.md
+/project/INBOX.md

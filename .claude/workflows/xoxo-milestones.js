@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Intake', detail: 'Opus folds project/INBOX.md into the plan, when the manager wrote there', model: 'opus' },
     { title: 'Plan', detail: 'Sonnet reads TASKS/STATUS/git: what comes next', model: 'sonnet' },
-    { title: 'Write', detail: 'Opus writes, details or designs tasks the goal needs', model: 'opus' },
+    { title: 'Design', detail: 'Opus designs what the goal needs, then writes its tasks', model: 'opus' },
     { title: 'Implement', detail: 'Sonnet, 1-4 tasks per session, one commit per task', model: 'sonnet' },
     { title: 'Arbitrate', detail: 'Opus settles a gap an implementer reports', model: 'opus' },
     { title: 'Review', detail: 'Opus reviews a unit; fixes written in TASKS.md', model: 'opus' },
@@ -17,13 +17,13 @@ export const meta = {
 
 // ---------------------------------------------------------------------------
 // Everything the PO wrote in TASKS.md is to be done. What is not a task yet (notes, a
-// "To plan" section, a rough bullet) is planned by the run itself ("write") and then
+// "To plan" section, a rough bullet) is planned by the run itself ("design") and then
 // implemented and reviewed like the rest; the manager does not write those tasks.
 //
 // A run takes work to done, unit by unit. A *unit* is what one review covers: about
 // five tasks, at the planner's judgement: a part of a milestone, a small milestone, or
 // a few loose tasks, without mixing repos or unrelated concerns. For each unit:
-//   [write tasks] -> implement (sessions) -> review -> fix -> check -> ... -> closed
+//   [design] -> implement (sessions) -> review -> fix -> check -> ... -> closed
 // "Closed" means: tasks done, reviewed, review fixes done and checked, task texts
 // deleted from TASKS.md (AGENTS.md). Review fixes are not left for later work: a
 // finding is fixed in the unit, or deliberately moved (the backlog, a PO question) with
@@ -40,10 +40,12 @@ export const meta = {
 // token budget runs low.
 //
 // The manager (the session that launched the run) changes the plan without stopping
-// it: it appends to project/INBOX.md (git-ignored; plain words: tasks to add, change or
+// it: it writes in project/INBOX.md (git-ignored; plain words: tasks to add, change or
 // drop, review feedback, "stop after X") and edits no tracked file while the run goes.
-// The janitor and the planner report that the file is there, and an "intake" step
-// folds it into TASKS.md before what comes next. An agent already at work is not told.
+// Agents use the file only through tools/inbox.py, so that it can be written in at any
+// time: the janitor and the planner ask it whether a note is open, and an "intake" step
+// folds the open notes into TASKS.md before what comes next, then ticks them. An agent
+// already at work is not told.
 //
 // args: a string is the PO's goal (same as { goal }), or an object, all optional:
 //   goal              the PO's goal in their words: task ids or ranges ("T26.1-T26.4",
@@ -91,7 +93,8 @@ const SONNET_COMMON = `${COMMON} \`${SONNET_TRAILER}\`.`
 const OPUS_COMMON = `${COMMON} \`${OPUS_TRAILER}\`.`
 
 const added = [] // what the intake steps added to the goal
-let inbox = false // the janitor saw notes in project/INBOX.md
+let inbox = false // the janitor saw open notes in project/INBOX.md
+let intakes = 0 // in a row: a note that never gets ticked must not hold the run
 let openUnit = '' // the unit the planner last chose, until it closes
 
 function goalText() {
@@ -104,7 +107,7 @@ function goalText() {
 const PLAN_SCHEMA = {
   type: 'object',
   properties: {
-    state: { type: 'string', enum: ['write', 'implement', 'review', 'fix', 'check', 'done'] },
+    state: { type: 'string', enum: ['design', 'implement', 'review', 'fix', 'check', 'done'] },
     unit: { type: 'string', description: 'the review unit: "M26", or loose task ids "T24.9, T27.2"' },
     tasks: { type: 'array', items: { type: 'string' }, description: 'task ids of the unit' },
     batches: {
@@ -112,9 +115,9 @@ const PLAN_SCHEMA = {
       description: 'implement only: sessions of task ids, in order',
       items: { type: 'array', items: { type: 'string' } },
     },
-    write: { type: 'string', description: 'write only: what to write, detail or design' },
+    design: { type: 'string', description: 'design only: what to design or detail' },
     reason: { type: 'string', description: 'one line' },
-    inbox: { type: 'boolean', description: 'project/INBOX.md holds text' },
+    inbox: { type: 'boolean', description: 'tools/inbox.py check says yes' },
   },
   required: ['state', 'unit', 'tasks', 'batches', 'reason', 'inbox'],
 }
@@ -131,11 +134,11 @@ const INTAKE_SCHEMA = {
   required: ['commit', 'tasks', 'goal', 'stop', 'summary'],
 }
 
-const WRITE_SCHEMA = {
+const DESIGN_SCHEMA = {
   type: 'object',
   properties: {
     commit: { type: 'string' },
-    tasks: { type: 'array', items: { type: 'string' }, description: 'ids written or detailed' },
+    tasks: { type: 'array', items: { type: 'string' }, description: 'ids of the tasks written or detailed' },
     safe_to_build: { type: 'boolean', description: 'can the tasks start before the PO answers?' },
     summary: { type: 'string' },
     po_questions: { type: 'array', items: { type: 'string' } },
@@ -226,10 +229,10 @@ ${goalText()}
 Steps already taken in this run: ${done.length ? done.join('; ') : '(none)'}
 Read ${REPO}/project/TASKS.md, project/STATUS.md and \`git log --oneline -30\`.
 ${openUnit ? `Open unit, chosen earlier in this run: ${openUnit}. Keep its boundary unless there is a reason to move it.\n` : ''}Backlog items the goal names are in project/backlog/ (nahoj.md, agent-proposed.md); they
-have no task text until the "write" step makes them tasks.
+have no task text until the "design" step makes them tasks.
 Whatever the PO wrote in TASKS.md is to be done. Text there that is not a task yet (notes,
 a "To plan" section, a rough bullet, a pasted session) has no task text either: it is
-work to plan with "write" and then implement, not background reading and not something
+work to plan with "design" and then implement, not background reading and not something
 to wait for the PO to ask for.
 Find the current *unit*: the work one review covers. Use judgement: usually about 5
 tasks, fewer when they are large or risky, more when they are small and alike. A unit
@@ -247,10 +250,11 @@ Answer the first that applies:
   texts are still in TASKS.md, no "Close <unit>" commit after them).
 - "review": every task of the unit is ticked (except one waiting for the PO), and no
   "Review <unit>" commit comes after them; unless the goal says no review.
-- "write": the goal asks for work that has no task text yet (a note in TASKS.md, a
+- "design": the goal asks for work that has no task text yet (a note in TASKS.md, a
   backlog item, a request), or the next task is a
   design task, says it needs a design first, or is an outline too vague for an
-  implementer to follow to the letter. Say what to write in \`write\`.
+  implementer to follow to the letter. Say what to design in \`design\`: the need, not a
+  solution.
 - "implement": the unit has unticked tasks that can start. Leave out tasks marked SKIP,
   tasks waiting for a PO answer that has not come, and tasks whose prerequisites are
   unticked. Group them, in TASKS.md order, into sessions: 2-4 small tasks, a large task
@@ -260,41 +264,51 @@ Answer the first that applies:
   left in TASKS.md); or what remains is outside it, waits for the PO, or is
   not worth doing now (say which). When unsure between "done" and starting something
   the goal may not cover, "done".
-Output: state, unit, tasks (ids of the unit), batches ([] unless implement), write (if
-write), reason (one line), inbox (whether ${REPO}/project/INBOX.md exists and holds
-text; its content is not yours to act on).`
+Output: state, unit, tasks (ids of the unit), batches ([] unless implement), design (if
+design), reason (one line), inbox (true if \`python3 ${REPO}/tools/inbox.py check\` prints
+"yes"; do not open the file, its notes are not yours to act on).`
 }
 
 function intakePrompt() {
   return `The manager of this xoxo run left notes in project/INBOX.md: the PO's feedback and
 instructions, to fold into the plan. You plan; you don't implement.
 ${OPUS_COMMON}${goalText()}
-1. \`mv project/INBOX.md project/INBOX.taken.md\` (the manager may write a new INBOX.md
-   meanwhile). An INBOX.taken.md already there is from an interrupted intake: take both.
-2. Read the notes, project/TASKS.md, project/STATUS.md, \`git log --oneline -20\`, and
-   the docs and code the notes touch. Put each note where the run will act on it: a new,
-   changed or deleted task in the running unit's section; an item of its "Review fixes"
-   list if that list is open; a new task or milestone if the unit is closed. Write task texts as
-   the others: an implementer follows them to the letter. A note that changes intent
-   also goes to the design and project/decisions.md.
-3. Commit \`Plan: <topic>\`, your files by path. Delete project/INBOX.taken.md.
+1. \`python3 tools/inbox.py take\` prints the open notes, each under its id (it may first
+   wait a minute or two for the manager to pause). Never edit, move or delete INBOX.md
+   yourself: the manager may be writing in it. No note printed: nothing to do.
+2. Read project/TASKS.md, project/STATUS.md, \`git log --oneline -20\`, and the docs and
+   code the notes touch. An interrupted intake may have folded some notes already: do not
+   add them twice. Put each note where the run will act on it: a new, changed or deleted
+   task in the running unit's section; an item of its "Review fixes" list if that list is
+   open; a new task or milestone if the unit is closed. Write task texts as the others: an
+   implementer follows them to the letter. A note that changes intent also goes to the
+   design and project/decisions.md.
+3. Commit \`Plan: <topic>\`, your files by path.
+4. \`python3 tools/inbox.py done <id> …\` with every id printed, also those that needed no
+   change. One reported as edited since then comes back at the next intake: leave it.
 Output: commit, tasks, goal, stop, summary.`
 }
 
-function writePrompt(what) {
-  return `You write xoxo tasks so that Sonnet implementers can follow them to the letter.
+function designPrompt(what) {
+  return `You are the designer of an xoxo change: find what should be built, then write the tasks
+that build it. No code.
 ${OPUS_COMMON}${goalText()}
-What to write: ${what}
+What to design: ${what}
 Read project/TASKS.md (format and depth: Concern, Do, Done, Files; the conventions),
-project/STATUS.md, the docs and decisions the work touches (search
+project/STATUS.md, project/INTENT.md, the docs and decisions the work touches (search
 project/decisions.md for the construct or module first), and the code. Probe today's
 behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
-- A design: examples; each question with options, consequences and your choice
-  (closest to Python, then xonsh, unless the shell side argues otherwise); the choices
-  worth a decision entry (AGENTS.md says which and how short); the PO's questions as
-  in AGENTS.md. The design lives in the task text and the decisions, not
-  in a separate document; a long study may go to project/notes/.
-- Tasks: each says where the new behaviour goes (docs, case files or tables, code) and
+- The design comes first. Start from the need behind the PO's words and from examples of
+  what a user types and gets, the awkward cases included. Then each real question, with
+  options, consequences and your choice (closest to Python, then xonsh, unless the shell
+  side argues otherwise), and how it fits the code. Work that is only to detail, with no
+  open question, needs no design text: go to the tasks.
+- Its home is the task text (or the top of the milestone's section) and, for the choices
+  worth an entry, the decisions (AGENTS.md says which and how short); not a separate
+  document, though a long study may go to project/notes/. The PO's questions as in
+  AGENTS.md; say what is safe to build before they answer.
+- Then the tasks, so that Sonnet implementers can follow them to the letter.
+  Each says where the new behaviour goes (docs, case files or tables, code) and
   ends with what proves it done. Mark a task that applies only after a PO answer.
 - A feature that takes several tasks is a milestone, numbered as the Conventions say
   ("Milestones"); the design they share goes at the top of its section. Order its tasks
@@ -434,7 +448,8 @@ const HYGIENE_PROMPT = `Check ${REPO} after a session; you are a janitor, not a 
    and report its lines as they are. Do not open, change or delete these files (the
    PO uses xoxo too). The history file is left out on purpose: xoxo is the PO's login
    shell, so it changes all the time.
-5. \`test -s ${REPO}/project/INBOX.md\`: inbox is true if it succeeds. Leave the file.
+5. \`python3 ${REPO}/tools/inbox.py check\`: inbox is true if it prints "yes". Do not open
+   the file.
 Output: tree ("clean" or the status lines), killed (one "pid cmd" per entry), real_home
 (step 4's lines), notes, inbox.`
 
@@ -473,7 +488,7 @@ async function intake() {
   const r = await agent(intakePrompt(), {
     label: 'intake', phase: 'Intake', schema: INTAKE_SCHEMA, model: 'opus', agentType: GP,
   })
-  if (!r) return stop('agent unavailable (intake): see project/INBOX.md and INBOX.taken.md')
+  if (!r) return stop('agent unavailable (intake): its notes are still open in project/INBOX.md')
   history.push({ step: 'intake', what: r.tasks.join(', '), result: r.commit })
   log(`intake: ${r.summary}`)
   if (r.goal) added.push(r.goal)
@@ -551,23 +566,25 @@ for (let round = 0; round < 80; round++) {
   if (plan.state !== 'done') openUnit = `${unit} (tasks ${plan.tasks.join(', ')})`
 
   // Before anything, "done" included: the notes may change what comes next.
-  if (plan.inbox || inbox) {
+  if ((plan.inbox || inbox) && intakes < 3) {
+    intakes++
     const s = await intake()
     if (s) return s
     continue
   }
+  intakes = 0
 
   if (plan.state === 'done') return stop(plan.reason)
 
-  if (plan.state === 'write') {
-    const w = await agent(writePrompt(plan.write || plan.reason), {
-      label: `write ${unit}`, phase: 'Write', schema: WRITE_SCHEMA, model: 'opus', agentType: GP,
+  if (plan.state === 'design') {
+    const d = await agent(designPrompt(plan.design || plan.reason), {
+      label: `design ${unit}`, phase: 'Design', schema: DESIGN_SCHEMA, model: 'opus', agentType: GP,
     })
-    if (!w) return stop('agent unavailable (write)')
-    history.push({ step: 'write', what: w.tasks.join(', '), result: w.commit })
-    await hygiene(`write ${unit}`)
+    if (!d) return stop('agent unavailable (design)')
+    history.push({ step: 'design', what: d.tasks.join(', '), result: d.commit })
+    await hygiene(`design ${unit}`)
     openUnit = ''
-    if (!w.safe_to_build) return stop('the written tasks wait for the PO', { write: w })
+    if (!d.safe_to_build) return stop('the design waits for the PO', { design: d })
     continue
   }
 
