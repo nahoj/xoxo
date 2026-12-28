@@ -188,7 +188,7 @@ def test_api_refuses_a_missing_docstring() -> None:
 # --- links ---------------------------------------------------------------------------
 
 _FENCE = re.compile(r"^(```|~~~)")
-_LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
@@ -264,13 +264,14 @@ def test_slug_follows_github(heading: str, slug: str) -> None:
 
 def test_link_check_finds_dangling_links(tmp_path: Path) -> None:
     (tmp_path / "a.md").write_text(
-        "# A\n\n[x](b.md) [y](#nope) [z](#a) [w](b.md#b) [v](b.md#c) [u](gone.md) `[no](c.md)`\n"
+        "# A\n\n[x](b.md) [y](#nope) [z](#a) [w](b.md#b) [v](b.md#c) [u](gone.md) ![i](gone.gif) `[no](c.md)`\n"
     )
     (tmp_path / "b.md").write_text("# B\n")
     assert link_errors(tmp_path / "a.md") == [
         "a.md: #nope: no such heading",
         "a.md: b.md#c: no such heading",
         "a.md: gone.md: no such file",
+        "a.md: gone.gif: no such file",
     ]
 
 

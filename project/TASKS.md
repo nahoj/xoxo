@@ -109,7 +109,7 @@ Every example is run before it is written, and its output is pasted, not imagine
 - **Done**: the tests; `gen_docs.py --check`; the link from the HTML page opens in the built site.
 - **Files**: `docs/language/coming_from_xonsh.md`, `docs/language/differences_from_xonsh.*`, `tools/gen_docs.py`, `docs/index.md`, `docs/interactive.md`, `tests/`.
 
-### [ ] T77.4 The demo: `tools/demo.tape` and `docs/assets/demo.gif`
+### [x] T77.4 The demo: `tools/demo.tape` and `docs/assets/demo.gif`
 
 - **Concern**: the README has no picture, and the gif of the announcement (`project/com/`) counts files for the sake of it.
 - **Do**: a tape for `vhs` (installed here; it renders in about 40 s), 20 to 30 s of film, under 400 kB, that tidies up a small project. Rendered from the repository root with `vhs tools/demo.tape`.
