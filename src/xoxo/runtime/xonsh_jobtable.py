@@ -256,12 +256,14 @@ class ThreadProcs:
         # thread and ``interrupt`` take an entry with ``pop``, which is atomic, and a
         # thread that got its ``KeyboardInterrupt`` while taking a lock would keep it.
         self._threads: dict[int, int] = {}
+        # `.order`, of this thread: its stage's, also once ``interrupt`` took it
+        self._own = threading.local()
         #: set while the main thread runs a foreground pipeline
         self.reached: Reached | None = None
 
     def order(self) -> int:
         """For what this thread is starting: its own if it runs a stage, else new."""
-        own = self._threads.get(threading.get_ident())
+        own = getattr(self._own, "order", None)
         return next(self._orders) if own is None else own
 
     @contextlib.contextmanager
@@ -270,13 +272,15 @@ class ThreadProcs:
         during the block. Not in the main thread, which ^C reaches by itself."""
         ident = threading.get_ident()
         main = threading.current_thread() is threading.main_thread()
-        if main or ident in self._threads:
+        if main or hasattr(self._own, "order"):
             yield
             return
         self._threads[ident] = order
+        self._own.order = order
         try:
             yield
         finally:
+            del self._own.order
             if self._threads.pop(ident, None) is None:
                 # ``interrupt`` took it: the exception must arrive here at the latest,
                 # not later, in xonsh's code.

@@ -999,3 +999,32 @@ def test_bg_of_a_pipeline_that_ends_in_a_command_does_not_wait_for_it(
         shown = _screen(_until_prompt_after(fd, b" &"))
         assert "fini\n" not in shown and "Stopped" not in shown, shown
         assert "fini\n" in _screen(_until_shown(fd, b"fini\r"))
+
+
+def test_ctrl_z_of_a_thread_job_that_caught_a_ctrl_c_leaves_it_running(
+    tmp_path: Path,
+) -> None:
+    marker = "sleep 7.746"
+    state_rc = (
+        f"def f():\n    while True:\n        try:\n            $ {marker}\n"
+        "        except KeyboardInterrupt:\n            $ echo caught\n"
+        "aliases['f'] = f\n"
+    )
+    with _shell(tmp_path, marker) as (_, fd):
+        (tmp_path / "home" / "f.xo").write_text(state_rc)
+        os.write(fd, b"source f.xo\r")
+        _to_the_prompt(fd, 10)
+        os.write(fd, b"f &\r")
+        _to_the_prompt(fd, 10)
+        _until_running(fd, marker)
+        os.write(fd, b"fg\r")
+        _until_shown(fd, b"f\r\n")
+        _read_for(fd, 0.5)  # `fg` waits
+        os.write(fd, b"\x03")
+        _until_shown(fd, b"caught\r")
+        _until_running(fd, marker)
+        _read_for(fd, 0.5)
+        os.write(fd, b"\x1a")
+        _until_prompt_after(fd, b"[1]+ f &")
+        os.write(fd, b"jobs\r")
+        _until_prompt_after(fd, b"Running")
