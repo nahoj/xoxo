@@ -13,10 +13,10 @@ dependencies = [
     "xonsh @ git+https://github.com/nahoj/xonsh@xoxo-2026-12-24-3",
     "prompt_toolkit>=3.0.50",
     "jedi>=0.20.2,<0.21",
-    "bracex>=3.2.4,<4",
+    "bracex>=3.4,<4",
     "rich>=13",
-    "wcmatch>=13.0.1,<14",
-    "pygments>=2",
+    "wcmatch>=13.0.2,<14",
+    "pygments>=2.21.1",
     "pygls>=3.0.0,<4",
     "natsort>=8,<9",
 ]
@@ -27,18 +27,18 @@ xoxo-lsp = "xoxo.lsp.__main__:run"
 
 [project.optional-dependencies]
 jc = [
-    "jc>=1.25",
+    "jc>=1.27.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "hypothesis>=6.177.1",
+    "hypothesis>=6.179.0",
     "ruff>=0.17.8",
     "mypy>=2.5.0",
     "pre-commit>=4",
     "pytest-xdist>=3.9.0",
-    "jc>=1.25",
+    "jc>=1.27.0",
 ]
 
 [tool.hatch.metadata]
