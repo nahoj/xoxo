@@ -940,3 +940,62 @@ def test_a_command_of_a_thread_job_reads_the_terminal_under_fg(tmp_path: Path) -
         _until_running(fd, asking)
         os.write(fd, b"hello\r")
         assert b"got hello" in _until_shown(fd, b"got hello")
+
+
+def _screen(shown: bytes) -> str:
+    return ANSI.sub(b"", shown).decode(errors="replace").replace("\r", "")
+
+
+def test_bg_of_a_job_stopped_by_ctrl_z_gives_the_prompt_back(tmp_path: Path) -> None:
+    marker = "sleep 20.743"
+    with _shell(tmp_path, marker) as (_, fd):
+        os.write(fd, f"{marker}\r".encode())
+        _until_running(fd, marker)
+        _read_for(fd, 0.5)  # it has the terminal
+        os.write(fd, b"\x1a")
+        _until_prompt_after(fd, b"Stopped")
+        os.write(fd, b"bg\r")
+        shown = _screen(_until_prompt_after(fd, f"[1]+ {marker} &".encode()))
+        os.write(fd, b"jobs\r")
+        shown += _screen(_until_prompt_after(fd, b"Running"))
+        assert "Stopped" not in shown, shown
+
+
+def test_bg_of_a_job_stopped_by_sigstop_lets_it_end(tmp_path: Path) -> None:
+    import subprocess
+
+    marker = "sleep 4.744"
+    with _shell(tmp_path, marker) as (_, fd):
+        os.write(fd, f"{marker} &\r".encode())
+        _to_the_prompt(fd, 10)
+        _until_running(fd, marker)
+        subprocess.run(["pkill", "-STOP", "-fx", marker], check=True)
+        os.write(fd, b"jobs\r")
+        _until_prompt_after(fd, b"Stopped")
+        os.write(fd, b"bg\r")
+        shown = _screen(_until_prompt_after(fd, f"[1]+ {marker} &".encode()))
+        os.write(fd, b"jobs\r")
+        shown += _screen(_until_prompt_after(fd, b"Running"))
+        assert "Stopped" not in shown, shown
+        t0 = time.monotonic()
+        while _running(marker):
+            assert time.monotonic() - t0 < 10
+            _read_for(fd, 0.1)
+        os.write(fd, b"\r")  # the notice comes before a prompt
+        _until_shown(fd, b"[1]+  Done")
+
+
+def test_bg_of_a_pipeline_that_ends_in_a_command_does_not_wait_for_it(
+    tmp_path: Path,
+) -> None:
+    marker = "sleep 3.745"
+    with _shell(tmp_path, marker) as (_, fd):
+        os.write(fd, f"( sh -c '{marker}; echo fi\"\"ni' ) | cat\r".encode())
+        _until_running(fd, marker)
+        _read_for(fd, 0.5)  # both have the terminal
+        os.write(fd, b"\x1a")
+        _until_prompt_after(fd, b"Stopped")
+        os.write(fd, b"bg\r")
+        shown = _screen(_until_prompt_after(fd, b" &"))
+        assert "fini\n" not in shown and "Stopped" not in shown, shown
+        assert "fini\n" in _screen(_until_shown(fd, b"fini\r"))

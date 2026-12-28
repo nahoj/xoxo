@@ -1,5 +1,6 @@
 import os
 import shutil
+import signal
 import threading
 import time
 from collections.abc import Iterator, Sequence
@@ -1018,6 +1019,33 @@ def test_bg_prints_the_job_and_returns_0(
     assert run(xonsh_session, Command(("bg", f"%{number}"))) == (0,)
     assert capfd.readouterr().out == f"[{number}]+ sleep 0.2 &\n"
     proc.wait()
+
+
+def test_bg_continues_a_job_that_a_signal_stopped(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    before = xonsh_session.stopped_jobs()
+    proc = xonsh_session.start([Command(("sleep", "5"))], background=True)
+    number = proc.job_number
+    try:
+        os.kill(proc.pids[-1], signal.SIGSTOP)
+        os.waitid(os.P_PID, proc.pids[-1], os.WSTOPPED | os.WNOWAIT)  # it arrived
+        assert xonsh_session.stopped_jobs() == before + 1
+        capfd.readouterr()
+        run(xonsh_session, Command(("jobs",)))
+        assert capfd.readouterr().out == (
+            f"[{number}]+  Stopped                 sleep 5\n"
+        )
+        assert run(xonsh_session, Command(("bg",))) == (0,)
+        assert capfd.readouterr().out == f"[{number}]+ sleep 5 &\n"
+        os.waitid(os.P_PID, proc.pids[-1], os.WCONTINUED | os.WNOWAIT)
+        run(xonsh_session, Command(("jobs",)))
+        assert capfd.readouterr().out == (
+            f"[{number}]+  Running                 sleep 5 &\n"
+        )
+    finally:
+        os.kill(proc.pids[-1], 9)
+        proc.wait()
 
 
 def test_stopped_jobs_counts_suspended_ones(xonsh_session: XonshBackend) -> None:

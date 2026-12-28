@@ -86,31 +86,45 @@ def _wait_for_thread_job(number: int, pipeline: Any) -> int:
     return status(pipeline.pipestatus[-1])
 
 
+def _continue_in_background(number: int, job: dict[str, Any]) -> None:
+    """`bg`. Not xonsh's `resume_job`, which gives the job the terminal and ends its
+    pipeline."""
+    tasks = xonsh_jobs.get_tasks()
+    tasks.remove(number)
+    tasks.appendleft(number)  # the current job
+    pipeline = job["pipeline"]
+    for proc in pipeline.procs:
+        proc.suspended = False
+        proc.signal = None
+    pipeline.suspended = False
+    job["bg"] = True
+    xonsh_jobs._continue(job)
+
+
 def resume_job(number: int, foreground: bool) -> int:
-    """``Backend.resume``: xonsh's `resume_job` with its own job print silenced. A job
-    that is threads runs already: only the foreground means something."""
+    """``Backend.resume``. `fg` of processes is xonsh's `resume_job` with its own job
+    print silenced. A job that is threads runs already: only the foreground means
+    something."""
     with xonsh_jobs.use_main_jobs():
         job = xonsh_jobs.get_jobs()[number]
         if not job["pids"]:  # ``add_thread_job``
             if not foreground:
                 return 0
             return _wait_for_thread_job(number, job["pipeline"])
+        if not foreground:
+            _continue_in_background(number, job)
+            return 0
         SILENT.on = True
         reached = THREAD_PROCS.reached
-        if foreground:  # ^C reaches the job's stages
-            THREAD_PROCS.reached = THREAD_PROCS.job(job["pipeline"])
+        THREAD_PROCS.reached = THREAD_PROCS.job(job["pipeline"])  # ^C reaches it
         try:
-            failure = xonsh_jobs.resume_job([str(number)], "fg" if foreground else "bg")
+            failure = xonsh_jobs.resume_job([str(number)], "fg")
         finally:
             SILENT.on = False
             THREAD_PROCS.reached = reached
         if failure is not None:  # xonsh's own refusal: not expected for a live job
             print(failure[1], end="", file=sys.stderr)
             return 1
-        if not foreground:
-            job["bg"] = True
-            xonsh_jobs._continue(job)
-            return 0
     statuses = tuple(status(code) for code in job["pipeline"].pipestatus)
     return statuses[-1] if statuses else 0
 

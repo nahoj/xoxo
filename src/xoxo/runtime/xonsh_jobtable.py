@@ -198,7 +198,19 @@ def job_state(job: Mapping[str, Any]) -> str:
     # xonsh says "stopped" once its job loop saw the stop, "suspended" before that
     if job["status"] in ("stopped", "suspended"):
         return "Stopped"
+    # a stop that xonsh did not see: a SIGSTOP, a SIGTTIN of a `&` job
+    if any(pid and _is_stopped(pid) for pid in job.get("pids", ())):
+        return "Stopped"
     return "Running"
+
+
+def _is_stopped(pid: int) -> bool:
+    try:
+        # WNOWAIT: the event stays for xonsh to read
+        flags = os.WSTOPPED | os.WNOHANG | os.WNOWAIT
+        return os.waitid(os.P_PID, pid, flags) is not None
+    except ChildProcessError:  # reaped, or the shell's own pid
+        return False
 
 
 # How long a stage's thread that ``interrupt`` took waits for its exception to arrive.

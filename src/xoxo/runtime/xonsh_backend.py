@@ -76,6 +76,7 @@ from xoxo.runtime.xonsh_jobtable import (
     install_thread_procs,
     job_mark,
     job_number,
+    job_state,
     name_job,
     restore_sigint,
     status,
@@ -585,11 +586,8 @@ class XonshBackend:
         getattr(XSH.builtins.events, name).fire(**kwargs)
 
     def stopped_jobs(self) -> int:
-        # xonsh says "stopped" once its job loop saw the stop, "suspended" before that
-        stopped = ("stopped", "suspended")
-        return sum(
-            1 for job in xonsh_jobs.get_jobs().values() if job["status"] in stopped
-        )
+        jobs = xonsh_jobs.get_jobs().values()
+        return sum(job_state(job) == "Stopped" for job in jobs)
 
     def take_exit(self) -> int | None:
         if threading.current_thread() is not threading.main_thread():

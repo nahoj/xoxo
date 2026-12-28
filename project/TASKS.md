@@ -103,7 +103,7 @@ After T84.
 
 R1 to R3 were tried together in a prototype by hand (2026-12-28), with the results given here; the suite was not run on it.
 
-- [ ] R1 `jobs` and `bg` see a job that was stopped by anything but ^Z, and `bg` only continues
+- [x] R1 `jobs` and `bg` see a job that was stopped by anything but ^Z, and `bg` only continues
   - What: after `sleep 44 &` then `kill -STOP`, or `cat &` (stopped by SIGTTIN), `jobs` says `Running`, and since T84 `bg` answers `already in background` and leaves it stopped. Then `bg` on any stopped job goes through xonsh's `resume_job`, which gives the job the terminal and ends its pipeline: hence a stray `Stopped` line (`[1]+  Stopped …` for a `&` job, whose end is then never reported), and a prompt that comes back only at the end of the job for `( sh -c 'sleep 3; echo fini' ) | cat`, ^Z, `bg`.
   - Where:
     - `runtime/xonsh_jobtable.py`, `job_state`: also `Stopped` when `os.waitid(os.P_PID, pid, os.WSTOPPED | os.WNOHANG | os.WNOWAIT)` gives something for one of the job's `pids` (`ChildProcessError`: no). `WNOWAIT` leaves the event to xonsh. `XonshBackend.stopped_jobs` counts with `job_state`.
