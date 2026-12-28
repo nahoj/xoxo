@@ -186,8 +186,8 @@ class _Reads(ast.NodeTransformer):
                 part = ast.copy_location(ast.Tuple(node.elts, ast.Load()), node)
                 found = self._read(node, name, abi.OWN_PART, part)
                 if found is not node and self._may_have_none(node, name):
-                    assert isinstance(found, ast.IfExp)
-                    _let_be_unset(found.body)
+                    # the call itself for a written name, guarded for a shared one
+                    _let_be_unset(found.body if isinstance(found, ast.IfExp) else found)
                 return found
         return node
 

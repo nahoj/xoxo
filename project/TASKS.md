@@ -114,7 +114,7 @@ After T86 (`Ops.maybe`, the read of the outside value).
 
 ## Review fixes: T86, T87
 
-- [ ] R1 `${x:-d}` of a body's local that a subshell inside writes crashes the compiler
+- [x] R1 `${x:-d}` of a body's local that a subshell inside writes crashes the compiler
   - **What**: `( x=1; ( $x = 2; echo ${x:-d} ) )` ends in an `AssertionError` traceback of `ast.py`; so do `del $x` and `export x` in place of `$x = 2`.
   - **Where**: `compiler/subshells.py`, `_Reads.visit_Tuple`. `_read` gives an `IfExp` for a shared local, but the bare `Ops.own_part(…)` call for a written one: `_let_be_unset` takes `found.body` or `found`.
   - **Done**: run rows in `tests/cases/groups.xo` for the three forms (`2`, `d`, `1`), and for `( ( echo ${nowhere:-d}; $nowhere = 2 ); nowhere=1 )` (`d`).

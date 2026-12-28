@@ -575,6 +575,16 @@ f()
 ( print(nowhere); nowhere = 1 )
 #? 1
 
+# `${x:-d}` of a body's local that a subshell inside writes
+( x=1; ( $x = 2; echo ${x:-d} ) )
+( x=1; ( del $x; echo ${x:-d} ) )
+( x=1; ( export x; echo ${x:-d} ) )
+( ( echo ${nowhere:-d}; $nowhere = 2 ); nowhere=1 )
+#> 2
+#> d
+#> 1
+#> d
+
 # a callee reaches the subshell's variable, before and after the body assigns it
 $EDITOR = "nano"
 def change():
