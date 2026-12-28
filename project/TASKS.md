@@ -111,3 +111,14 @@ After T86 (`Ops.maybe`, the read of the outside value).
 - **Docs**: `docs/language/reference.md`, "`export` and `local -x`": one item and the first example. `docs/language/tour.md`, where `local -x` is: the `PATH` example. `differences_from_bash_and_zsh.md`, "in a function, `$y` before `local y=…`": still true; add that the value of `local -x y=…` reads the outer one.
 - **Done**: the PO's example works; the rows pass; the suite on 3.13 too (Conventions, Python versions), for T84 to T87.
 - **Files**: `compiler/{exports,variables,abi}.py`, `runtime/ops.py`, tests, docs.
+
+## Review fixes: T86, T87
+
+- [ ] R1 `${x:-d}` of a body's local that a subshell inside writes crashes the compiler
+  - **What**: `( x=1; ( $x = 2; echo ${x:-d} ) )` ends in an `AssertionError` traceback of `ast.py`; so do `del $x` and `export x` in place of `$x = 2`.
+  - **Where**: `compiler/subshells.py`, `_Reads.visit_Tuple`. `_read` gives an `IfExp` for a shared local, but the bare `Ops.own_part(…)` call for a written one: `_let_be_unset` takes `found.body` or `found`.
+  - **Done**: run rows in `tests/cases/groups.xo` for the three forms (`2`, `d`, `1`), and for `( ( echo ${nowhere:-d}; $nowhere = 2 ); nowhere=1 )` (`d`).
+- [ ] R2 The value of `local -x X = v` reads the outer `X` also when `X` is already exported and has no value (decision 216)
+  - **What**: after `local -x P="a"; del P`, or after `local -x P`, `local -x P="$P:b"` raises `UnboundLocalError`: `Ops.before` reads `$P` through the layers, which hold the function's own empty cell.
+  - **Where**: `runtime/ops.py`, `before`: read `self.env[name]` and `inherited(name)` while the cell is out of the call's layer, and put it back whatever happens. For that a context manager in `runtime/variables.py`, `without(name, cell)`: nothing to do unless `_target()` holds this very cell. The assignment to the cell stays after it.
+  - **Done**: run rows in `tests/cases/variables.xo`, with `$P = "out"`: both forms (`out:b`); `local -x P` in a function called by one that exports `P` (`caller:b`); after `del P`, `local -x P="${P:-d}:$(echo $P)"` (`out:out`); then `del P` alone, `printenv P` finds nothing; with a name set nowhere, `UnboundLocalError` still.

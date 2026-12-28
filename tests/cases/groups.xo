@@ -560,6 +560,17 @@ f()
 #> exp
 #> exp:2
 
+# where the name is a variable, commands get the value it starts with, a local's too
+$P = "env"
+def f():
+    P = "loc"
+    $ ( printenv P )
+    $ ( printenv P; P=2; printenv P )
+f()
+#> env
+#> loc
+#> 2
+
 # set nowhere: Python's error
 ( print(nowhere); nowhere = 1 )
 #? 1

@@ -484,7 +484,7 @@ A subshell (`( … )`, `$(…)`, `<(…)`, a stage of a pipeline or a [job](#bac
 - A process variable (`LANG`, `LC_…`, `TZ`) reaches the subshell's commands only, not the process: the locale and time zone of xoxo do not change.
 - A name that the body binds (`x = …`, `x=word`, `+=`, `for`, `del`, etc.) starts with the value that `$x` has around the subshell, if it has one: a local around, a caller's export, a global or the environment, not a builtin. So `( PATH=$PATH:/x; … )` and `( n = n + 1 )` work, and nothing done to the name reaches outside. The value is the object itself, as in Python (`xs.append(…)` is seen outside), except for an exported variable, which is a copy.
 - With no value around, the name has none until the body assigns it: reading it raises `UnboundLocalError`, and `${x:-default}` gives the default.
-- A name that the body binds and that is a variable when the subshell starts (in the environment, or exported) is that variable: in `( EDITOR = "vim"; git commit )`, git gets `vim`. Before the assignment, commands get the inherited value.
+- A name that the body binds and that is a variable when the subshell starts (in the environment, or exported) is that variable: in `( EDITOR = "vim"; git commit )`, git gets `vim`. Before the assignment, commands get the value that it starts with, that of a local around included.
 - `del $x` is bash's `unset`, for the rest of the subshell: a variable is unset there and unchanged outside. Of a caller's export, what is under it shows, as anywhere.
 
 #### What Python binds in a body
