@@ -853,7 +853,7 @@ dir=~/src n=$(ls | wc -l)      # two strings
 
 ### The session object `@.`
 
-`@.` followed by a name, where a Python operand starts (after `=`, `(`, `,`, an operator, `return`, `|>`, inside `@(…)`, in an f-string field, after `@ `), is xoxo's session object, in the spelling that Xonsh uses. It has three attributes:
+`@.` followed by a name, where a Python operand starts (after `=`, `(`, `,`, an operator, `return`, `|>`, inside `@(…)`, in an f-string field, after `@ `), is xoxo's session object ([its members](../python_api.g.md#the-session-object-)), in the spelling that Xonsh uses. It has three attributes:
 
 - `env`
   - the environment as a mapping: `[]`, `get`, `in`, `del`, iteration. `swap(**values)` is a context manager that exports the values for its block, as a function does its [exported locals](#exported-locals): to the code it runs, the functions called and the commands, in the running thread. On exit (also after an exception) each name has what it had before, or is unset if it was. `help(name)` prints what the runtime documents about the variable.

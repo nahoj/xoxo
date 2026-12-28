@@ -54,6 +54,20 @@ ENTRIES = (
         "`from xoxo import CommandError`. Where a failure raises: "
         "[failure of a command](language/reference.md#failure-of-a-command).",
     ),
+    Entry(
+        "The session object `@.`",
+        "src/xoxo/runtime/at_session.py",
+        "AtSession",
+        "Written where a Python value can start, with no import. Its rules: "
+        "[the session object](language/reference.md#the-session-object-).",
+    ),
+    Entry(
+        "The environment `@.env`",
+        "src/xoxo/runtime/at_session.py",
+        "EnvView",
+        "What `@.env` gives. Shell variables and `$NAME`: "
+        "[variables](language/reference.md#variables).",
+    ),
 )
 
 
@@ -167,7 +181,8 @@ def _member(node: ast.stmt, after: ast.stmt | None) -> tuple[str, _Member] | Non
             title = _attribute(node.name, node.returns)
             return node.name, _Member(title, doc, is_method=False)
         title = f"`{node.name}({_parameters(node.args)})`"
-        if node.returns is not None:
+        # A context manager's annotation is its generator's: not what a caller gets.
+        if node.returns is not None and "contextmanager" not in decorators:
             title += f" → `{_type(node.returns)}`"
         return node.name, _Member(title, doc, is_method=True)
     return None

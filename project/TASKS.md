@@ -70,7 +70,7 @@ Every example is run before it is written, and its output is pasted, not imagine
 - **Done**: the tests pass on 3.13 and 3.14 (the page is the same from both); `uv run python tools/build_site.py` and a look at `_site/python_api.g.html` (then delete `_site`); `help(Result)` in xoxo reads well.
 - **Files**: `src/xoxo/runtime/types.py`, `tools/gen_api.py`, `docs/python_api.g.md`, `docs/index.md`, `docs/language/tour.md`, `docs/language/reference.md`, `tests/test_docs.py`.
 
-### [ ] T77.2 The API page: `@.`
+### [x] T77.2 The API page: `@.`
 
 - **Concern**: `@.env` is a mapping with two methods of its own (`swap`, `help`), known only from prose.
 - **Do**: two entries in the table of `tools/gen_api.py`, from `src/xoxo/runtime/at_session.py`:

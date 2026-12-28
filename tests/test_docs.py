@@ -150,6 +150,12 @@ def _section(body: str) -> str:
             id="method",
         ),
         pytest.param(
+            """    @contextmanager\n    def w(self, **k: int) -> Iterator[int]:\n"""
+            '''        """A block."""\n''',
+            "### `w(**k: int)`\n\nA block.",
+            id="context-manager",
+        ),
+        pytest.param(
             '''    a: int\n    """One\n    two.\n\n    - an ``item``\n'''
             '''      of two lines\n    - another\n    """\n''',
             "### `a`: `int`\n\nOne two.\n\n- an `item` of two lines\n- another",

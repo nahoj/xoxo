@@ -398,7 +398,7 @@ with @.env.swap(LC_ALL="C"):
     $ sort data.txt
 ```
 
-Reference: [the session object](reference.md#the-session-object-).
+Reference: [the session object](reference.md#the-session-object-). Its members: [Python API](../python_api.g.md#the-session-object-).
 
 ### Values are shown at the prompt
 

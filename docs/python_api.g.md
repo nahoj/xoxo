@@ -110,3 +110,43 @@ except CommandError as e: print("no commit:", e.returncode)
 ### `result`: `Result`
 
 The `Result` of the failed command.
+
+## The session object `@.`
+
+Written where a Python value can start, with no import. Its rules: [the session object](language/reference.md#the-session-object-).
+
+xoxo's session object, in the spelling that Xonsh uses. It is read-only, and nothing of Xonsh's own session is reachable from it.
+
+### `env`: `EnvView`
+
+The environment: a mapping of names to values.
+
+### `imp`: `InlineImporter`
+
+Inline import: `@.imp.NAME` is the module `NAME`, imported on the spot, as are its submodules.
+
+```xoxo
+data = @.imp.json.loads(text)
+```
+
+### `lastcmd`: `Result`
+
+The last command's `Result`, as `$?`.
+
+## The environment `@.env`
+
+What `@.env` gives. Shell variables and `$NAME`: [variables](language/reference.md#variables).
+
+The shell's variables, as `$NAME` outside a function: a `MutableMapping` (`[]`, `get`, `in`, `del`, iteration), with two methods of Xonsh's environment.
+
+### `swap(**values: object)`
+
+Export the variables for the duration of the block, in the running thread. On exit, also on an exception, each one has the value it had before, or is unset if it was.
+
+```xoxo
+with @.env.swap(LC_ALL="C"): $ sort names.txt
+```
+
+### `help(name: str)` → `None`
+
+Print the documentation of the variable `name`.

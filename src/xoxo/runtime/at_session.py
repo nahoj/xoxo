@@ -28,9 +28,8 @@ _XONSH_NAMES = frozenset(
 
 
 class EnvView(MutableMapping[str, object]):
-    """The shell's variables, as `$NAME` outside a function (``Variables``): `[]`,
-    `get`, `in`, `del`, and the two methods that xonsh's environment has and shell
-    code uses, ``swap`` and ``help``."""
+    """The shell's variables, as `$NAME` outside a function: a ``MutableMapping``
+    (`[]`, `get`, `in`, `del`, iteration), with two methods of Xonsh's environment."""
 
     def __init__(self, backend: Backend, variables: Variables) -> None:
         self._backend = backend
@@ -67,7 +66,12 @@ class EnvView(MutableMapping[str, object]):
     def swap(self, **values: object) -> Iterator["EnvView"]:
         """Export the variables for the duration of the block, in the running thread.
         On exit, also on an exception, each one has the value it had before, or is
-        unset if it was."""
+        unset if it was.
+
+        ```xoxo
+        with @.env.swap(LC_ALL="C"): $ sort names.txt
+        ```
+        """
         cells = {
             name: CellType(self._backend.env_typed(name, value))
             for name, value in values.items()
@@ -76,7 +80,7 @@ class EnvView(MutableMapping[str, object]):
             yield self
 
     def help(self, name: str) -> None:
-        """Print what the runtime documents about the variable."""
+        """Print the documentation of the variable ``name``."""
         doc = self._backend.env_doc(name)
         print(doc if doc else f"${name}: no documentation")
 
@@ -146,7 +150,8 @@ class InlineImporter:
 
 
 class AtSession:
-    """What `@.` is."""
+    """xoxo's session object, in the spelling that Xonsh uses. It is read-only, and
+    nothing of Xonsh's own session is reachable from it."""
 
     __slots__ = ("_env", "_imp", "_last")
     _env: EnvView
@@ -167,12 +172,18 @@ class AtSession:
 
     @property
     def imp(self) -> InlineImporter:
-        """Inline import: `@.imp.os.path.join(…)`."""
+        """Inline import: `@.imp.NAME` is the module `NAME`, imported on the spot, as
+        are its submodules.
+
+        ```xoxo
+        data = @.imp.json.loads(text)
+        ```
+        """
         return self._imp
 
     @property
     def lastcmd(self) -> Result:
-        """The last result: `$?`."""
+        """The last command's ``Result``, as `$?`."""
         return self._last()
 
     def __getattr__(self, name: str) -> Any:
