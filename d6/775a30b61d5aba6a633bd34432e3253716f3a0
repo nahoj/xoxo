@@ -1,0 +1,43 @@
+docs/language/reference.md
+  s_45a5ed25bd3857::t_a3ed99c4cdb7e2 485-487,494,767,836
+docs/language/tour.md
+  s_45a5ed25bd3857::t_c89919f898f29d 268
+project/TASKS.md
+  s_45a5ed25bd3857::t_866a57366825e7 36
+src/xoxo/compiler/abi.py
+  s_45a5ed25bd3857::t_95c3ddd539a6df 9-10,45-46,100
+src/xoxo/compiler/bodies.py
+  s_45a5ed25bd3857::t_56d977b4136a41 14-17,38,274-278,323-364,367-382
+src/xoxo/compiler/subshells.py
+  s_45a5ed25bd3857::t_871ece2f0113d0 8-12,24,45,52,224,232-235
+src/xoxo/compiler/variables.py
+  s_45a5ed25bd3857::t_9bc667ccdc3252 12-13,112-114,118-132
+src/xoxo/interpreter/errors.py
+  s_45a5ed25bd3857::t_231330f70e9dcf 82-83
+src/xoxo/runtime/ops.py
+  s_45a5ed25bd3857::t_f0592a9828a69b 90-99,102,104-122
+tests/cases/groups.xo
+  s_45a5ed25bd3857::t_16aafaab9649de 59-74,89-92,478-566
+tests/compiler/test_abi.py
+  s_45a5ed25bd3857::t_00b2c1740ef3da 12
+tests/compiler/test_variables.py
+  s_45a5ed25bd3857::t_2661bf7151ebf2 436-451
+tests/interpreter/test_errors.py
+  s_45a5ed25bd3857::t_95b3ad93728a81 234-235,242-243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d6775a30b61d5aba6a633bd34432e3253716f3a0",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
