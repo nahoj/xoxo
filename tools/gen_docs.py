@@ -31,14 +31,14 @@ INTRO_TITLE = "Coming from Xonsh"
 REASONS: dict[str, str] = {
     "intent": "what xoxo is for: lexical modes, left-to-right typing, predictable completion",
     "robustness": "fail loudly instead of guessing",
-    "bash": "bash's or POSIX's way, judged better than xonsh's for that case",
+    "bash/zsh compatibility": "bash's, zsh's or POSIX's way, judged better than xonsh's for that case",
     "python": "Python's own rule, kept",
     "runtime": "forced by (or kept from) running on the xonsh runtime",
     "simplicity": "one way where xonsh has several",
 }
 STATUSES: dict[str, str] = {
-    "mvp": "built",
-    "later": "planned",
+    "built": "built",
+    "later": "in the backlog",
     "open": "undecided",
     "no": "not planned",
 }
@@ -135,6 +135,18 @@ def _decisions(row: dict[str, Any]) -> str:
     return " ".join(f"#{n}" for n in row["decisions"])
 
 
+def _xoxo(row: dict[str, Any]) -> str:
+    """The xoxo cell's text, after the status of a row that is not built."""
+    if row["status"] == "built":
+        return row["xoxo"]
+    return f"**[{STATUSES[row['status']]}]** {row['xoxo']}"
+
+
+def _slug(text: str) -> str:
+    """GitHub's anchor of a heading (`build_site.slug`)."""
+    return re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-")
+
+
 def _table(rows: list[dict[str, Any]]) -> list[str]:
     topics = any(r.get("topic") for r in rows)
     head = ["xonsh", "xoxo", "why", "decisions"]
@@ -142,7 +154,7 @@ def _table(rows: list[dict[str, Any]]) -> list[str]:
         head.insert(0, "")
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for r in rows:
-        xoxo = _cell(r["xoxo"])
+        xoxo = _cell(_xoxo(r))
         if r.get("notes"):
             xoxo += "<br>" + _cell(r["notes"])
         cells = [
@@ -160,6 +172,19 @@ def _table(rows: list[dict[str, Any]]) -> list[str]:
 def render_md(data: dict[str, Any]) -> str:
     meta = data["meta"]
     rows = data["row"]
+    headings = ["1. Things to unlearn"]
+    contents = []
+    number = 1
+    for dom in data["domain"]:
+        if not dom.get("parent"):
+            number += 1
+        heading = dom["title"] if dom.get("parent") else f"{number}. {dom['title']}"
+        headings.append(heading)
+    for heading in headings:
+        title = re.sub(r"^\d+\. ", "", heading)
+        contents.append(f"[{title}](#{_slug(heading)})")
+    page = "differences_from_xonsh.g.html"
+    reasons = [f"[{rid}]({page}#reason-{_slug(rid)})" for rid in REASONS]
     out = [
         f"# {meta['title']}",
         "",
@@ -167,8 +192,12 @@ def render_md(data: dict[str, Any]) -> str:
         "",
         f"*Generated from `docs/language/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. "
         f"Edit the TOML, then run `{COMMAND}`.* "
-        "The same rows can be sorted by reason and filtered in "
-        "[differences_from_xonsh.g.html](differences_from_xonsh.g.html).",
+        "The same rows can be grouped by reason and filtered in "
+        f"[{page}]({page}).",
+        "",
+        f"**Domains:** {' · '.join(contents)}",
+        "",
+        f"**Reasons** (in the HTML page): {' · '.join(reasons)}",
         "",
         meta["intro"],
         "",
@@ -180,22 +209,19 @@ def render_md(data: dict[str, Any]) -> str:
     out += [f"- **{rid}**: {text}" for rid, text in REASONS.items()]
     out += [
         "",
-        "A row marked `[later]`, `[no]` or `[open]` in its text is not built.",
+        "A row that is not built starts its xoxo cell with its status: "
+        + ", ".join(f"**[{v}]**" for k, v in STATUSES.items() if k != "built")
+        + ".",
         "",
         "",
-        "## 1. Things to unlearn",
+        f"## {headings[0]}",
         "",
     ]
     out += _table([r for r in rows if r.get("unlearn")])
     out.append("")
-    number = 1
-    for dom in data["domain"]:
+    for dom, heading in zip(data["domain"], headings[1:], strict=True):
         mine = [r for r in rows if r["domain"] == dom["id"] and not r.get("unlearn")]
-        if dom.get("parent"):
-            out += ["", f"### {dom['title']}", ""]
-        else:
-            number += 1
-            out += ["", f"## {number}. {dom['title']}", ""]
+        out += ["", f"{'###' if dom.get('parent') else '##'} {heading}", ""]
         if dom.get("intro"):
             out += [dom["intro"], ""]
         if mine:
@@ -245,6 +271,10 @@ button.chip, label.chip { border: 1px solid var(--line); background: var(--chip)
 button.chip[aria-pressed="true"], label.chip:has(input:checked) {
   background: var(--accent); border-color: var(--accent); color: var(--bg); }
 label.chip input { position: absolute; opacity: 0; pointer-events: none; }
+nav { margin: 1rem 0; display: grid; gap: .4rem; }
+nav a { font-size: .9rem; color: var(--accent); margin-right: .4rem; }
+select { font: inherit; font-size: .85rem; padding: .2rem .4rem; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--card); color: var(--fg); max-width: 100%; }
 input[type="search"] { font: inherit; padding: .25rem .6rem; border: 1px solid var(--line);
   border-radius: 8px; background: var(--card); color: var(--fg); width: 100%; max-width: 22rem; }
 .reason-note { margin: .2rem 0 1rem; }
@@ -269,13 +299,19 @@ article .topic { font-weight: 600; }
 <p>New to xoxo? Start with <a href="__INTRO__.html">__INTRO_TITLE__</a>.</p>
 <p id="intro" class="muted"></p>
 <p class="muted">Generated from <code>docs/language/differences_from_xonsh.toml</code> by <code>tools/gen_docs.py</code>; do not edit.</p>
+<nav>
+  <div class="row" id="to-domain"><span class="label">Domains</span></div>
+  <div class="row" id="to-reason"><span class="label">Reasons</span></div>
+</nav>
 <div class="controls">
   <div class="row"><span class="label">Group by</span>
     <button class="chip" type="button" data-group="domain" aria-pressed="true">domain</button>
     <button class="chip" type="button" data-group="reason" aria-pressed="false">reason</button>
   </div>
   <div class="row" id="statuses"><span class="label">Status</span></div>
-  <div class="row"><span class="label">Search</span>
+  <div class="row"><span class="label">Only</span>
+    <select id="domain" aria-label="Filter by domain"><option value="">all domains</option></select>
+    <select id="reason" aria-label="Filter by reason"><option value="">all reasons</option></select>
     <input id="q" type="search" placeholder="text in a row" aria-label="Search the rows"></div>
   <div class="muted" id="count"></div>
 </div>
@@ -285,7 +321,8 @@ article .topic { font-weight: 600; }
 <script>
 "use strict";
 const DATA = JSON.parse(document.getElementById("data").textContent);
-const state = { group: "domain", status: new Set(Object.keys(DATA.statuses)), q: "" };
+const state = { group: "domain", status: new Set(Object.keys(DATA.statuses)),
+  domain: "", reason: "", q: "" };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -309,18 +346,54 @@ function chips(box, items, set, extra) {
   }
 }
 chips($("statuses"), Object.entries(DATA.statuses), state.status, DATA.statuses);
-for (const b of document.querySelectorAll("button[data-group]")) {
-  b.addEventListener("click", () => {
-    state.group = b.dataset.group;
-    for (const o of document.querySelectorAll("button[data-group]"))
-      o.setAttribute("aria-pressed", String(o === b));
-    render();
-  });
+function setGroup(group) {
+  state.group = group;
+  for (const o of document.querySelectorAll("button[data-group]"))
+    o.setAttribute("aria-pressed", String(o.dataset.group === group));
 }
+for (const b of document.querySelectorAll("button[data-group]"))
+  b.addEventListener("click", () => { setGroup(b.dataset.group); render(); });
+
+const slug = (s) => s.toLowerCase().replace(/[^\\w\\- ]/g, "").replace(/ /g, "-");
+const titles = {
+  domain: DATA.domains.map((d) => [d.id, d.title]),
+  reason: Object.keys(DATA.reasons).map((id) => [id, id]),
+};
+for (const [kind, items] of Object.entries(titles)) {
+  for (const [id, title] of items) {
+    $(kind).add(new Option(title, id));
+    const a = document.createElement("a");
+    a.href = `#${kind}-${slug(id)}`;
+    a.textContent = title;
+    $(`to-${kind}`).append(a);
+  }
+  $(kind).addEventListener("change", (e) => { state[kind] = e.target.value; render(); });
+}
+
+// `#domain-ID` or `#reason-ID`: group that way and go to the heading.
+function jump() {
+  const kind = location.hash.slice(1).split("-")[0];
+  if (!(kind in titles)) return;
+  setGroup(kind);
+  render();
+  const h = document.getElementById(location.hash.slice(1));
+  if (!h) return;
+  h.style.scrollMarginTop = `${document.querySelector(".controls").offsetHeight}px`;
+  h.scrollIntoView();
+}
+window.addEventListener("hashchange", jump);
+// A click on the link of the current hash fires no `hashchange`.
+document.querySelector("nav").addEventListener("click", (e) => {
+  if (e.target.hash === location.hash) { e.preventDefault(); jump(); }
+});
 $("q").addEventListener("input", (e) => { state.q = e.target.value.toLowerCase(); render(); });
 
 function visible(r) {
   if (!state.status.has(r.status)) return false;
+  // A domain holds the rows of its subdomains.
+  const dom = DATA.domains.find((d) => d.id === r.domain);
+  if (state.domain && state.domain !== r.domain && state.domain !== dom.parent) return false;
+  if (state.reason && !r.reasons.includes(state.reason)) return false;
   if (!state.q) return true;
   return [r.topic, r.xonsh, r.xoxo, r.notes].join(" ").toLowerCase().includes(state.q);
 }
@@ -341,9 +414,9 @@ function card(r) {
 
 function groups(rows) {
   if (state.group === "domain")
-    return DATA.domains.map((d) => ({ title: d.title, note: d.intro || "",
+    return DATA.domains.map((d) => ({ id: d.id, title: d.title, note: d.intro || "",
       rows: rows.filter((r) => r.domain === d.id) }));
-  return Object.entries(DATA.reasons).map(([id, text]) => ({ title: id, note: text,
+  return Object.entries(DATA.reasons).map(([id, text]) => ({ id, title: id, note: text,
     rows: rows.filter((r) => r.reasons.includes(id)) }));
 }
 
@@ -353,7 +426,10 @@ function render() {
   out.replaceChildren();
   for (const g of groups(rows)) {
     if (!g.rows.length) continue;
+    // A filtered reason shows one group, not the other reasons of its rows.
+    if (state.group === "reason" && state.reason && g.id !== state.reason) continue;
     const h = document.createElement("h2");
+    h.id = `${state.group}-${slug(g.id)}`;
     h.textContent = `${g.title} (${g.rows.length})`;
     out.append(h);
     if (g.note) {
@@ -367,6 +443,7 @@ function render() {
   if (!rows.length) out.innerHTML = '<p class="empty">No row matches.</p>';
 }
 render();
+jump();
 </script>
 </body>
 </html>

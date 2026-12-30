@@ -54,7 +54,7 @@ xoxo = "`@ x`"
 notes = "`x` alone runs the command `x`; at the prompt only, `@x` and `$X` alone show the value too. `print(x)`, `os.chdir(d)` work as typed: a `(` in the first word means Python."
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -64,7 +64,7 @@ xonsh = "Per line, by context: if the names of an expression are not defined var
 xoxo = "Lexical, never depends on runtime state: top level is U (Unix), blocks are P (Python); `$ ` and `@ ` switch explicitly (language reference, Model and Statements)."
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "modes"
@@ -73,7 +73,7 @@ xonsh = "just works"
 xoxo = "Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …), a decorator, `NAME = …` / `$NAME = …` / `d[k] += …`, or a first word containing `(` (`print(x)`, `$PATH.append(p)`) → P. Anything else (`x`, `x + 1`, `[a, b]`) needs `@ `."
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "modes"
@@ -82,7 +82,7 @@ xonsh = "just works (`ls -l` in a `for` body)"
 xoxo = "needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error (\"an expression statement must be a call\"); also after a header colon on the same line: `for f in fs: $ rm @(f)` (Xonsh guesses there too: `if x: ls` runs `ls`)."
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "modes"
@@ -91,7 +91,7 @@ xonsh = "`type`, `import`… guessed (`$XONSH_BUILTINS_TO_CMD`)"
 xoxo = "always P at statement start; run them with `$ type ls`. `and as in is or` are not keywords there, so `as -o x.o x.s` runs."
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "modes"
@@ -100,7 +100,7 @@ xonsh = "`$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}`"
 xoxo = "`$(…)` `![…]` `$[…]` `!(…)` `@(…)`, with capture flags (`$(… |-e)`, `![… |-o]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, language reference, Where things end)"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "modes"
@@ -109,7 +109,7 @@ xonsh = "Python rules"
 xoxo = "`;` separates statements; the next one starts in the mode of the previous one: `@ x = 3; x + 1` is P throughout, `ls; cd src` U throughout."
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "modes"
@@ -118,7 +118,7 @@ xonsh = "the session object (\"conch\": `@.env`, `@.imp`, `@.lastcmd`), `@(…)`
 xoxo = "`@ ` = Python mode, `@(…)` = Python value, `@name` = decorator at the start of a statement (a Python value in a word: see `@` inside a word), matmul after an operand, `@.` = xoxo's session object: `@.env`, `@.imp`, `@.lastcmd` only (not Xonsh's `XSH`: `@.ctx`, `@.shell`… are errors)."
 reasons = ["intent", "runtime"]
 decisions = [119]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "modes"
@@ -127,7 +127,7 @@ xonsh = "`@ `"
 xoxo = "`xoxo$$ ` by default (configurable), the two characters saying the mode of the line and at the cursor; docs write examples after `$ `, which pastes as the U sigil"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
@@ -136,7 +136,7 @@ xoxo = "`$[cmd]`"
 notes = "Same form: the output goes to the shell's own stdout and stderr, even inside a capture. The value is a `Result` (Xonsh: `None`), and it never raises. No capture flags, no `&`. In a U word it is an error (a `Result` is not an argument)."
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
@@ -145,7 +145,7 @@ xoxo = "`![cmd |-o].out`"
 notes = "`![…]` captures nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error. `!(…)` is a running `Job` that captures stdout and stderr (`|-OE` for none), as Xonsh's."
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -153,9 +153,9 @@ domain = "running"
 xonsh = "runs a `#!` script as `INTERPRETER ARGS SCRIPT`, after rewriting the interpreter (`/usr/bin/env` dropped, `/bin/X` and `/usr/bin/X` looked up on `$PATH`), the `#!` line split with `shlex`"
 xoxo = "the kernel runs it, as from bash"
 notes = "Works from bash, breaks from Xonsh: `#!/usr/bin/env -S python3 -u` (Xonsh drops `/usr/bin/env` and keeps the rest, so it tries to run a command named `-S`); `#!/home/u/proj/.venv/bin/python` (any interpreter path ending in `python` is replaced by the `python` on `$PATH`, which may be another Python, without the venv's packages). `#!/usr/bin/env python3 -u` fails on Linux, write `#!/usr/bin/env -S python3 -u`. A file without `#!` still runs with `sh` (`.xsh`, `.py`: Xonsh)."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
@@ -164,7 +164,7 @@ xonsh = "`cmd`, `$[cmd]`"
 xoxo = "`cmd`, `$ cmd`, `$[cmd]`"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
@@ -174,7 +174,7 @@ xoxo = "`![cmd]`, or `$ cmd` where a value is expected (`if $ git diff --quiet:`
 notes = "same spelling"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
@@ -184,7 +184,7 @@ xoxo = "`![cmd |-oe]` (`-o` stdout only, `-e` stderr only); `!(cmd)` captures bo
 notes = "`![…]` captures only what flags ask, whatever the command (language reference, Capture flags): no threadable guessing, no `@thread`/`@unthread`."
 reasons = ["intent", "robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
@@ -193,16 +193,16 @@ xonsh = "`$(cmd 2>&1)`"
 xoxo = "`$(cmd |-e)`; stderr only: `$(cmd |-eO)`"
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
 topic = "process substitution"
 xonsh = "none"
 xoxo = "`diff <(sort a) <(sort b)`, `cat < <(L)`: a temp file that holds `L`'s stdout, its path the word, removed when the command ends. `L` ends before the command starts (`<(tail -f f)` waits until ^C); a failed `L` raises. `>(…)` is reserved"
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = [197]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
@@ -210,15 +210,15 @@ topic = "capture stdout as text"
 xonsh = "`$(cmd)`"
 xoxo = "`$(cmd)`"
 notes = "Xonsh strips the trailing newline only of single-line output (`'a\\nb\\n'` stays); xoxo strips all trailing newlines, like bash."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
 topic = "split output into arguments"
 xonsh = "`@$(cmd)`"
-xoxo = "[later], spelling not fixed (`@($(cmd).split())` meanwhile). `@$(…)` at the start of a word is an error; `x@$(cmd)` is `x@` + `$(cmd)`."
+xoxo = "Spelling not fixed (`@($(cmd).split())` meanwhile). `@$(…)` at the start of a word is an error; `x@$(cmd)` is `x@` + `$(cmd)`."
 reasons = ["intent", "robustness"]
 decisions = []
 status = "later"
@@ -232,7 +232,7 @@ xoxo = "`$(cmd).splitlines()`, or `cmd |> .splitlines()`"
 notes = "`Result` is not iterable."
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
@@ -240,29 +240,27 @@ topic = "background"
 xonsh = "`cmd &`"
 xoxo = "`cmd &`; `j = !(cmd)`, `j.wait()`"
 notes = "`&` follows one pipeline of commands, subshell or group; `!(…)` holds one pipeline of commands. At the prompt, `cmd &` prints bash's `[1] PID` and later `[1]+  Done …` instead of Xonsh's job dict. A job that runs Python code (`( … ) &`, `f &`) is a thread: `[1]`, no pid; it keeps the stdout and stderr of its start and reads `/dev/null`."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = [8]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
 topic = "`cd` inside a capture"
 xonsh = "`$(cd /tmp)` changes the shell's cwd"
 xoxo = "`$(…)` and `( … )` are subshells: cwd, env, dirstack, umask restored (language reference, Subshells)"
-notes = "bash"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "running"
 topic = "subshell, group"
 xonsh = "–"
 xoxo = "`(cd src && make)`, `( … ) > log`, `( a; b ) | c`, `a | { b; c; }`, `( … ) &`, `! ( … )`, Python inside: `( x = 2; echo @(x) )`"
-notes = "bash"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -271,7 +269,7 @@ xonsh = "`.returncode`, `.rtn`"
 xoxo = "`.returncode`"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -280,7 +278,7 @@ xonsh = "`.pipestatus`"
 xoxo = "`.pipestatus`"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -289,7 +287,7 @@ xonsh = "`.out` (stripped), `.err`, `.output`, `.errors`, `.lines`"
 xoxo = "`.out`, `.err` (not stripped; an error when not captured), `.raw_out`, `.raw_err` (Xonsh has them too)"
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -298,7 +296,7 @@ xonsh = "iterate a `CommandPipeline` (`itercheck`)"
 xoxo = "`Job.lines()` and `.chunks()`: `!(tail -f log).lines()`; closing them early ends the job"
 reasons = ["runtime"]
 decisions = [204]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -307,7 +305,7 @@ xonsh = "none built in"
 xoxo = "`.parse()`: jc's parser for the command, or the one named; jc is optional"
 reasons = ["runtime"]
 decisions = [204]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -316,7 +314,7 @@ xonsh = "true when status is 0"
 xoxo = "same"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -325,7 +323,7 @@ xonsh = "equal to its return code"
 xoxo = "`TypeError` (write `.returncode == 2`)"
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -334,7 +332,7 @@ xonsh = "lines of output"
 xoxo = "not iterable"
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
@@ -343,34 +341,34 @@ xonsh = "`!(…)` returns before the end; attribute access waits"
 xoxo = "`!(…)` returns a `Job`; `.wait()` gives the `Result`; a `Job`'s truth and `Result` attributes are errors (no hidden wait). `![…]` waits."
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "result"
 topic = "last command"
 xonsh = "`@.lastcmd`, `$LAST_RETURN_CODE` (interactive only); a Python statement leaves them as the last command set them"
 xoxo = "`$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RETURN_CODE` kept equal to `$?.returncode`, in scripts too; a top-level P statement that ends normally resets `$?` to 0 once it ended, as a bash assignment does (T21.11)"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
 topic = "A failing command at the prompt"
 xonsh = "raises silently (`$XONSH_SUBPROC_RAISE_ERROR`, on by default); the rest of the input is skipped"
 xoxo = "the same: raises silently, `$?` holds the `Result`, the rest of the input is skipped; a displayed `Result` is shown first; a failure in a function keeps its message"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
 topic = "… in a script"
 xonsh = "raises if the *last executed* command of the statement failed: `test -f x && source x` raises when `x` is missing"
 xoxo = "raises if the *last operand* failed, statically, like bash `set -e`: the same line does not raise"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
@@ -379,7 +377,7 @@ xonsh = "raises"
 xoxo = "raises `CommandError`"
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
@@ -388,7 +386,7 @@ xonsh = "`![…]` raises alone and in an assignment (`_SubprocChainRaiseWrapper`
 xoxo = "a failed `![…]`, `$[…]` or `Job.wait()` raises where its `Result` is dropped (an expression statement); not when it is tested or used (`r = ![false]`, `if ![false]:`)"
 reasons = ["simplicity"]
 decisions = [188]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
@@ -397,34 +395,34 @@ xonsh = "`subprocess.CalledProcessError`"
 xoxo = "`CommandError`, a subclass of `subprocess.CalledProcessError`; `from xoxo import CommandError` to catch it by name"
 reasons = ["python"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
 topic = "script exit status after a failure"
 xonsh = "1"
 xoxo = "the failed command's status"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
 topic = "killed by signal n"
 xonsh = "status `-n`"
 xoxo = "`128 + n` (bash)"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
 topic = "command not found"
 xonsh = "status 1; xonsh's message, suggestions, and the system's `command-not-found`"
 xoxo = "status 127 and one line `xoxo: NAME: command not found` (bash), written where the command's `2>` goes"
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "failures"
@@ -433,16 +431,16 @@ xonsh = "`$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR`"
 xoxo = "no option: a dropped failure always raises; xoxo pins Xonsh's own to off"
 reasons = ["runtime"]
 decisions = [188]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 xonsh = "`echo \"a\\tb\"` (tab)"
 xoxo = "`echo @(\"a\\tb\")`"
 notes = "Double quotes follow bash: `\\t` stays two characters."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -450,9 +448,9 @@ domain = "words"
 xonsh = "`echo '$HOME'` (xonsh expands it!)"
 xoxo = "`echo \"$HOME\"`"
 notes = "Single quotes are literal, as in bash."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -461,36 +459,36 @@ topic = "`'…'`"
 xonsh = "Python string; **`$VAR` expanded**; Python escapes (`'a\\tb'` is a tab)"
 xoxo = "literal, as in bash"
 notes = "Matters for jq, awk, sed and regexes."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "`\"…\"`"
 xonsh = "Python string; `$VAR` expanded; `$(…)` and `@(…)` *not* substituted; Python escapes"
 xoxo = "bash rules: `$NAME`, `${NAME}`, `$?`, `$(…)`, `@(…)` substituted; only `\\\\ \\\" \\$ \\@` and backslash-newline are escapes"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "`r\"…\"`, `f\"…\"`, `p\"…\"`, `g\"…\"` in a command"
 xonsh = "supported"
 xoxo = "an error: write `@(f\"…\")` for a Python string, `@(p\"…\")` for a path, the word without `g` and the quotes for a glob (at the start of a line: start the line with `@`)"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = [152]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "Bare `\\`"
 xonsh = "always kept, except at the end of a line: `x\\ y` is two words `x\\` and `y`"
 xoxo = "escapes an ASCII character other than a letter or a digit; otherwise kept: `rg \\bfoo\\b` works"
-reasons = ["bash", "intent"]
+reasons = ["bash/zsh compatibility", "intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -499,16 +497,16 @@ xonsh = "left as the text `$UNSET`"
 xoxo = "error; `${UNSET:-default}` for optional values"
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "`${expr}`"
 xonsh = "environment lookup by Python expression; `${...}` is the env object"
 xoxo = "`${NAME}` only; `${NAME:-default}`; `${ cmd }` with a space is bash 5.3's capture in the current context"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -517,7 +515,7 @@ xonsh = "`str(x)` for anything; a list gives several args; a callable in first p
 xoxo = "str, path, bytes, numbers, iterables (language reference, Conversions); `None`, `Result` and other objects are errors; no callables"
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -526,7 +524,7 @@ xonsh = "`preapost prebpost`"
 xoxo = "same"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -535,16 +533,16 @@ xonsh = "`user@host`, `@scope/pkg`, `@file` literal"
 xoxo = "literal except `@(`, a word starting with `@$(`, and `@name`, `@name(args)` at the start of a word or after a closing quote: `@(name)`, `@(name(args))`. `user@host` stays literal; `@scope/pkg`, `@data.json` are errors (quote them), as is `@f\"…\"`"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "`#`"
 xonsh = "comment at the start of a word (`echo a#b` prints `a#b`); quirk: not after `;` (`a;#c` runs `#c`)"
 xoxo = "comment at the start of a word, after `;` too"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -552,9 +550,9 @@ topic = "`=NAME`"
 xonsh = "literal text"
 xoxo = "a word that is `=` and a name is the path of that program on `$PATH` (`ls -l =git`), as zsh's; no such program is an error (quote the `=` to keep it). `=`, `==`, `=-x`, `=/x` stay text. `=(cmd)` is an error: write `<(cmd)`"
 notes = "zsh's `=cmd`. Aliases and builtins are skipped, as zsh."
-reasons = ["intent"]
+reasons = ["bash/zsh compatibility", "intent"]
 decisions = [200]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -562,9 +560,9 @@ topic = "`~`, `~user`"
 xonsh = "expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:`; `~nosuchuser` stays as typed"
 xoxo = "same, but `~name` at the start of a word, for a name that is no user, is an error (quote or escape the `~` to keep it). After an `=` it stays text, and so do `~-`, `~+`, `~N`"
 notes = "bash expands `x=~/y` but not `--prefix=~/y`; zsh neither. The error is OSH's `strict_tilde`: a typo in a user name is caught like an unset variable or a glob with no match."
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -572,9 +570,9 @@ topic = "Globs `* ? [ ] **`"
 xonsh = "expanded; no match → the pattern is passed as is"
 xoxo = "expanded, sorted, dot files only with a leading `.`; **no match → error**, but in a word with braces a glob with no match is dropped, the word failing only when none matches; `config.failglob = False`: the pattern is passed as is"
 notes = "bash's `failglob` by default, bash's default as an option. With braces, `*.{py,md}` stays usable where zsh fails on the missing `.md`."
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -582,27 +580,27 @@ topic = "Glob qualifiers `*(.)`, `f(N)`"
 xonsh = "none (`(` in a word is part of the pattern or a syntax error)"
 xoxo = "zsh's: a `(…)` at the end of a word restricts and orders the matches (`.` `/` `@` `*` `F` `^` `-` `D` `N` `n`); the word is a glob even with no glob character; any other qualifier is an error"
 notes = "`n` is `natsort`'s order, not zsh's (leading zeros differ). `*.(py|md)` is not implemented yet."
-reasons = ["intent"]
+reasons = ["bash/zsh compatibility", "intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "Glob classes `[^a]`, `[[:alpha:]]`"
 xonsh = "Python's `glob`: `[^a]` is a class of `^` and `a`; `[[:alpha:]]` is no POSIX class"
 xoxo = "bash's, through wcmatch: `[^a]` is `[!a]`, POSIX classes (`[[:alpha:]]`, `[[:upper:]]*`)"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "Glob options"
 xonsh = "`$DOTGLOB`; `**` follows links (Python's `glob`)"
 xoxo = "`shopt` names over `config`: `dotglob`, `nocaseglob` (bash's). `**` does not follow links to directories (bash ≥ 4.3), `***` does (zsh). No `extglob`: a run-time option cannot change how a line is read, and `@(` is Python"
-reasons = ["bash", "intent"]
+reasons = ["bash/zsh compatibility", "intent"]
 decisions = [139]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -611,34 +609,34 @@ xonsh = "`` `re` ``, `` g`…` ``, `` p`…` ``"
 xoxo = "`g\"…\"` and `gp\"…\"` in P (a list of `str` or `Path`): the content is a word, with a word's rules for `$` and `~`, `[]` on no match whatever `failglob` says; no regex globs, no `f`, no search functions; backquotes reserved"
 reasons = ["simplicity", "intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "Brace expansion `{a,b}` `{1..3}`"
 xonsh = "syntax error (xontrib)"
 xoxo = "as bash, via `bracex` (language reference, Expansion); a brace command name is an error"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = [109]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "Line continuation"
 xonsh = "backslash; brackets"
 xoxo = "backslash; after a trailing `|`, `&&`, `||`, `|>`… (a comment may follow); inside quotes, `$(`, and brackets of a word (`[ -f x` then `]`)"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
 topic = "Brackets in commands"
 xonsh = "the lexer matches `( [ {` and the xonsh forms on one stack (Python's tokenizer): a closer of the wrong kind is a SyntaxError; `{a,b}` and `(a)` in `![…]` are SyntaxErrors; `\\]` does not escape; `[ -f x ]` inside `![…]` becomes one word `[-fx]`; outside a form an unmatched `]` mangles the line"
 xoxo = "unquoted `( ) [ ] { }` match by kind, nested, within their command; `\\]` and quotes escape; a glob class's content and a `${X:-…}` default do not count; matched brackets keep their bash roles (glob, `[ … ]`, braces, `{}`); an unmatched one is an error everywhere"
-reasons = ["bash", "intent"]
+reasons = ["bash/zsh compatibility", "intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "env"
@@ -647,7 +645,7 @@ xonsh = "`$X`, `$X = …`, `del $X`"
 xoxo = "same (statement-start rule for `$X = …` at top level)"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "env"
@@ -656,16 +654,16 @@ xonsh = "yes"
 xoxo = "same: the values live in Xonsh's `Env`"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "env"
 topic = "a path variable assigned a reference to itself"
 xonsh = "`$PATH = \"/opt/bin:$PATH\"` keeps the entry `$PATH`, expanded at each read: `RecursionError` in every later command"
 xoxo = "the entry stands for the old entries, as in bash"
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "env"
@@ -674,16 +672,16 @@ xonsh = "`KeyError`"
 xoxo = "`KeyError`"
 reasons = ["python"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "env"
 topic = "`$x` and Python names"
 xonsh = "`$x` is the environment only: after `x = 1`, `echo $x` prints `$x`"
 xoxo = "`$x` is looked up as `x` is: locals, enclosing functions, exported locals, globals, then the environment; after `x = 1`, `echo $x` prints `1` (language reference, Variables)"
-reasons = ["intent", "bash"]
+reasons = ["intent", "bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -693,16 +691,16 @@ xonsh = "`print(HOME)` is a `NameError`"
 xoxo = "it reads the environment, after locals, globals and builtins; the prompt and `xoxo-lsp` mark such names"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "env"
 topic = "a global named like a variable"
 xonsh = "after `EDITOR = \"vim\"`, commands still get the inherited `$EDITOR`: the global is Python's only"
 xoxo = "a global of an exported name is that variable: commands get `vim`. Another global reaches them only after `$x = …` or `export x`"
-reasons = ["intent", "bash"]
+reasons = ["intent", "bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -712,16 +710,16 @@ xonsh = "commands get `str()` of it: `<built-in function print>`, `[1, 2]`"
 xoxo = "an error, when it is assigned to the environment, in a word that reads it and, for a global that is a variable by its name, when a command starts (`*PATH` and `*DIRS` lists and the other types Xonsh knows have a text form)"
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "env"
 topic = "for one command"
 xonsh = "`$FOO='bar' cmd` (the value is a Python expression: `$FOO=bar cmd` is a `NameError`)"
 xoxo = "`FOO=bar cmd`; `$FOO=… cmd` is an error"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -729,9 +727,9 @@ domain = "env"
 topic = "`NAME=value` alone"
 xonsh = "–"
 xoxo = "assigns the string, as `NAME = v` would there (`x=3` gives `\"3\"`); with a pipe, `&` or a redirection it is an error"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = [209]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "env"
@@ -740,16 +738,16 @@ xonsh = "`with @.env.swap(FOO=1):`"
 xoxo = "`with @.env.swap(FOO=1):`, same spelling, xoxo's own object (restores the previous values on exit, also after an exception, and removes a name that was unset); `__xonsh__.env.swap(…)` still happens to work (Xonsh links `__xonsh__` into builtins; undocumented)"
 reasons = ["runtime"]
 decisions = [119]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
 xonsh = "`cmd e> err.txt`, `a>`, `e>o`"
 xoxo = "`2> err.txt`, `&>`, `2>&1`"
 notes = "an error when the word before `>` is exactly `e o a err out all`; `e >f`, `'e'>f`, `x2> f` are ordinary."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -757,18 +755,18 @@ domain = "pipes"
 topic = "stream pipes"
 xonsh = "`|` (no `|&`)"
 xoxo = "`|`, `|&`"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
 topic = "`&&`, `||`"
 xonsh = "between commands; also `and`/`or`; in Python mode `&&` means `and`"
 xoxo = "between commands only; in P they are errors (write `and`/`or`); a Python operand only as the last one: `make && @ notify()`. `cmd1 and cmd2` is not a chain: `and` and `or` are not operators between commands."
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -778,35 +776,34 @@ xonsh = "`cmd | @(lambda args, stdin: …)`, callable aliases"
 xoxo = "value pipes: `cmd |> f`, `cmd |> x => x.upper()`, `data |$ cmd`, `cmd <| data` (language reference, The function side); callable *aliases* (named) still work"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
 topic = "when a pipeline ends"
 xonsh = "when its last command has ended and the others had 3 s more, then they are left running (`sleep 5 | true` takes 3 s)"
 xoxo = "when all its stages have ended (`sleep 5 | true` takes 5 s); ^C reaches them until then"
-notes = "bash"
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
 topic = "`!` negation"
 xonsh = "– (syntax error)"
 xoxo = "`! cmd`"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
 topic = "redirections"
 xonsh = "`> >> < 2> 2>&1 &>`; Xonsh-only `e> o> a> all> err> out> e>o …`"
 xoxo = "bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; the `e>` family is an error"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
@@ -815,7 +812,7 @@ xonsh = "stderr follows stdout's final target whatever the order"
 xoxo = "same on commands (runtime); bash's order on subshells and groups"
 reasons = ["runtime"]
 decisions = [28]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
@@ -824,25 +821,25 @@ xonsh = "runtime error"
 xoxo = "compile error"
 reasons = ["robustness"]
 decisions = [46]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
 topic = "here-string"
 xonsh = "– (syntax error)"
 xoxo = "`<<< word`"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "pipes"
 topic = "heredoc"
 xonsh = "–"
-xoxo = "– (`<<<` with a triple-quoted string, or `<|`)"
+xoxo = "none: `<<<` with a triple-quoted string, or `<|`"
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "open"
 
 [[row]]
 domain = "python"
@@ -851,7 +848,7 @@ xonsh = "xonsh's own parser"
 xoxo = "`ast.parse` of the running Python"
 reasons = ["python"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "python"
@@ -860,7 +857,7 @@ xonsh = "–"
 xoxo = "allowed after `return`, in `if`/`while`/`for … in`/`with` headers, as an operand of `not`/`and`/`or`/comparisons; not in an assignment value or inside brackets (use `![…]`)"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "python"
@@ -870,13 +867,13 @@ xoxo = "same expansion (Xonsh's own `expand_path`: `$NAME` and a leading `~`, no
 notes = "A plain `Path` because the backend gives data only, and `.cd()` would have to go through it to keep `$PWD` right. In a word, `p\"…\"` is an error (see the row on prefixes in a command)."
 reasons = ["runtime", "robustness"]
 decisions = [152]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "python"
 topic = "Help `x?`, `x??`"
 xonsh = "yes"
-xoxo = "[no]"
+xoxo = "none (`help(x)`, `help NAME`)"
 reasons = ["simplicity"]
 decisions = []
 status = "no"
@@ -885,7 +882,7 @@ status = "no"
 domain = "python"
 topic = "Macros `f!(…)`, `with! …`"
 xonsh = "yes"
-xoxo = "[no]"
+xoxo = "none"
 reasons = ["simplicity"]
 decisions = []
 status = "open"
@@ -897,7 +894,7 @@ xonsh = "yes"
 xoxo = "same (`@.imp.json.dumps(x)`); a submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`)"
 reasons = ["intent"]
 decisions = [119]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "python"
@@ -906,7 +903,7 @@ xonsh = "a syntax error (one compound statement per line, as Python)"
 xoxo = "`with open(p) as fh: for line in fh: print(line)`. A clause on the next line lines up with its header as in Python (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; after `@ if`, at the column of `if`); on the same line it takes the innermost header that can (`if a: if b: x() else: y()`); a block after such a line is indented past its header's column, by any width; a compound statement may follow `;` too (`x(); if a: y()`)"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "python"
@@ -915,7 +912,7 @@ xonsh = "–"
 xoxo = "`lambda x: …`; `=> …` is `lambda _=None: …`; a stage of `|>` needs no parentheses"
 reasons = ["intent"]
 decisions = [39]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "python"
@@ -924,7 +921,7 @@ xonsh = "`and`/`or`"
 xoxo = "syntax error"
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -933,7 +930,7 @@ xonsh = "`~/.xonshrc`, `~/.config/xonsh/rc.xsh`, `rc.d/`"
 xoxo = "`~/.config/xoxo/rc.xo` (xoxo syntax), read by the interactive shell only, created from `src/xoxo/data/rc.xo` when missing; an error in it does not stop the shell; Xonsh rc files and xontribs are not loaded"
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -942,7 +939,7 @@ xonsh = "the third-party xonsh-language-server, with a TextMate grammar or tree-
 xoxo = "`xoxo-lsp`, installed with xoxo: the scanner's classes as semantic tokens, the compiler's errors and Python's warnings, the prompt's completion, hover, definition, references, symbols and signature help through jedi; no grammar for the editor to keep in step (docs/xoxo-lsp.md)"
 reasons = ["intent"]
 decisions = [123]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -951,7 +948,7 @@ xonsh = "`.xsh`"
 xoxo = "`.xo` (no import hook yet)"
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -960,7 +957,7 @@ xonsh = "`__file__` is the path as typed; in a file run by `source`, `__name__` 
 xoxo = "`__file__` is the absolute path; `__name__` is always `__main__`"
 reasons = ["python"]
 decisions = [214]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -969,7 +966,7 @@ xonsh = "`$ARGS`, `$ARG0`…, `sys.argv`"
 xoxo = "`sys.argv`"
 reasons = ["python"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -978,7 +975,7 @@ xonsh = "`$PROMPT` with `{fields}`, `$RIGHT_PROMPT`…"
 xoxo = "`config.prompt` and `config.right_prompt` (`from xoxo.config import config` in `rc.xo`), a string or a callable (starship: `lambda: $(starship prompt --status=@($?.returncode))`, `lambda: $(starship prompt --right --status=@($?.returncode))`); `{statement_mode}` and `{cursor_mode}` in the text are the only fields, replaced at each keystroke; commands the callable runs do not change `$?`"
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -987,7 +984,7 @@ xonsh = "`$XONSH_AUTOPAIR`, off by default"
 xoxo = "`config.autopair`, on by default; Enter after a blank before closers, or in an empty pair of brackets, goes to a new line"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -996,7 +993,7 @@ xonsh = "xonsh backends (json, sqlite), `history` command"
 xoxo = "prompt_toolkit's `FileHistory` (atuin recommended, loaded from the rc file with its own `atuin init xonsh`); an input that starts with a space is not stored (bash's `ignorespace`); no `history` command"
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1005,7 +1002,7 @@ xonsh = "pygments styles (`$XONSH_COLOR_STYLE`), `$XONSH_STYLE_OVERRIDES`"
 xoxo = "lexical coloring of the line by mode and token kind (Unix command, word, string, variable, Python keyword, name, …); ANSI color names; `config.highlight`, `config.style`"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1014,7 +1011,7 @@ xonsh = "xonsh completers, xontribs"
 xoxo = "own engine; carapace for arguments; Xonsh completers are not used"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1023,7 +1020,7 @@ xonsh = "`$COMPLETIONS_DISPLAY` (`single`, `multi`, `readline`), `$COMPLETIONS_M
 xoxo = "`config.prompt_toolkit`, keyword arguments of ptk's `PromptSession`: `{\"complete_style\": CompleteStyle.READLINE_LIKE}` is `readline`, `MULTI_COLUMN` is `multi`; no xoxo-specific names yet"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1032,7 +1029,7 @@ xonsh = "the next line keeps the line's indentation (`$INDENT` only after a colo
 xoxo = "after a line that ends with an opener (`$(`, `@(`, `![`, `(`, `[`…) the next line is indented four more; a `)`, `]` or `}` typed on a line of blanks goes back to its opener's line"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1041,7 +1038,7 @@ xonsh = "deletes one character"
 xoxo = "goes back to the nearest smaller indentation of the lines above"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1050,7 +1047,7 @@ xonsh = "`aliases[…] = …`; a string alias is xonsh code (`ExecAlias`) or a l
 xoxo = "same mapping. **A string alias is xoxo U**, compiled when it is set (a syntax error is raised there, located in `<alias NAME>`), whoever sets it (also a `.xsh` file)"
 reasons = ["intent"]
 decisions = [135]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1058,27 +1055,27 @@ topic = "string alias: arguments and kinds"
 xonsh = "a list alias gets the arguments appended; an `ExecAlias` gets them as `$args`, `$arg0`… only; any alias runs anywhere (an `ExecAlias` as a callable, in a thread)"
 xoxo = "arguments appended to the alias's last command (a text ending in `|`, `&&`, `;`… takes them as its last command; a trailing blank makes the next word an alias too, as in bash), no `$args`. A one-command alias replaces the command; a pipeline alias is spliced into the user's pipeline (`psg x | wc -l` is `ps aux | grep x | wc -l`); an alias of several commands (`cd .. && ls`) runs alone as a group in the current context, as a stage of a pipeline in a subshell, and with `&` or in `!(…)` it is an error"
 notes = "bash reads an alias's text into the line, so `up | wc` is `cd .. && ls | wc`; xoxo keeps bash's meaning where it is clear, and `up | wc` is `(cd .. && ls) | wc`."
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = [135]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
 topic = "list aliases `[\"ls\", \"-la\"]`"
 xonsh = "resolved by xonsh, whose `expand_path` expands `$NAME` and `~` in the alias's words"
 xoxo = "resolved by xoxo, the words literal (`[\"echo\", \"$HOME\"]` prints `$HOME`). An alias that `source-bash` splits into words is compiled from bash's text instead (`alias l='ls | less'`, `$EDITOR`, `~` work)"
-reasons = ["robustness", "bash"]
+reasons = ["robustness", "bash/zsh compatibility"]
 decisions = [135]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
 topic = "`alias`, `unalias`"
 xonsh = "no `alias` command"
 xoxo = "bash's `alias NAME=TEXT…`, `alias`, `alias -p`, `alias NAME`, `unalias NAME…` (builtins refused, no `-a`), so a file of bash aliases runs with `source-xoxo`"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1087,7 +1084,7 @@ xonsh = "`aliases[k] = f`: always run as a callable in a thread; `print` follows
 xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None`. In a pipeline or with `&`: Xonsh's thread, in a subshell of its own (its `cd` and variables do not reach the shell), an exception reported by xoxo in one line (`xoxo: NAME: Type: message`; `$XONSH_DEBUG` keeps Xonsh's); its commands and `sys.stdin` read, and its commands write, the stage's streams, and a capture or a redirected subshell or group inside it applies to it only. ^C also stops its Python code, when it is a stage of the foreground pipeline"
 reasons = ["robustness"]
 decisions = [137, 176]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1096,7 +1093,7 @@ xonsh = "runs a xonsh file; `source-bash`, `source-zsh`"
 xoxo = "runs files in the language of their extension, else of their `#!` line, the same for all or nothing runs: xoxo, or `source-xonsh -e` (Xonsh's `source`), `source-bash`, `source-zsh`, `source-sh`; no arguments for the files. `.sh` with no `#!` is sh, any other file xoxo. `source-xoxo` runs xoxo files, `source-xonsh` is Xonsh's `source`, untouched"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1105,7 +1102,7 @@ xonsh = "`@thread`, `@unthread`, `@error_raise`, `@lines`, `@json`, `@path`…"
 xoxo = "none (removed from the alias table too): capture is fixed, failures follow the failure rules, conversions are value pipes (`|> json.loads`, `|> .splitlines()`, `|> Path`). `@name text` is an error."
 reasons = ["simplicity", "robustness"]
 decisions = [58]
-status = "mvp"
+status = "built"
 unlearn = true
 
 [[row]]
@@ -1115,25 +1112,25 @@ xonsh = "xonsh's"
 xoxo = "the same, run by Xonsh; settings they read (`$AUTO_PUSHD`, `$CDPATH`, …) apply. As a stage of a pipeline or with `&`, `cd`, `pushd`, `popd`, `exit` and `source…` stay in it, as in bash"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
 topic = "builtin `cd -`"
 xonsh = "goes back, prints nothing; before any `cd`, stays in place with status 0"
 xoxo = "goes back and prints the directory, as bash; before any `cd` it fails with `cd: OLDPWD not set` and status 1 (Xonsh stays in place); `cd` otherwise Xonsh's"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
 topic = "builtin `disown`"
 xonsh = "prints `Removed job 1 (running)`; `-c` or `$AUTO_CONTINUE` continues a stopped job"
 xoxo = "bash's: prints nothing, `%N`, `%+`, `%%`, `%-` accepted, no option; warns for a stopped job and for a job that is threads (leaving xoxo still waits for it); `$AUTO_CONTINUE` is not read"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1142,16 +1139,16 @@ xonsh = "no such form: `\\src` is a file name"
 xoxo = "(to be split out of xoxo's core)  `cd \\src\\me` is `cd ../..` when `src` and `me` are the names of `$PWD`'s parent and grandparent (the root is `/`), else an error"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
 topic = "builtins `jobs`, `fg`, `bg`"
 xonsh = "xonsh's: `jobs` prints job dicts, `fg`/`bg` take a number or `+`/`-`"
 xoxo = "bash's words: `[1]+  Stopped                 sleep 30`, `fg` prints the command, `bg` prints `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` accepted; `fg` gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`, `fg: no current job` with status 1; `bg` on a job that runs: `bg: job 1 already in background`; `fg` also waits for a job that is threads (`( … ) &`)"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "words"
@@ -1159,9 +1156,9 @@ topic = "`$((`"
 xonsh = "`$((1+2))` is a subshell running a command named `1+2`"
 xoxo = "an error: arithmetic is written `@(n + 1)`; a subshell right inside `$(` is written with a blank, `$( (…) )`"
 notes = "`$(L)` runs in a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)`. OSH also reads `$((` as arithmetic only."
-reasons = ["bash", "robustness"]
+reasons = ["bash/zsh compatibility", "robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1171,7 +1168,7 @@ xoxo = "the REPL fires `on_precommand`, `on_postcommand` and `on_ptk_create` as 
 notes = "These three are what atuin's own Xonsh script needs (`atuin init xonsh`, run from the rc file with `XSH.builtins.execx`)."
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1179,9 +1176,9 @@ topic = "xoxo builtin `shopt`"
 xonsh = "no `shopt`: options are `$` variables (`$XONSH_…`)"
 xoxo = "bash's `shopt` over the boolean fields of `config`: `shopt`, `-s`, `-u`, `-q`, `-p`; `shopt -u failglob` is `config.failglob = False`; `set -o NAME` is `shopt -s NAME`, `set -x` is `trace on`"
 notes = "A shortcut, so that switching an option at the prompt needs no `from xoxo.config import config`."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1189,18 +1186,18 @@ topic = "`trace on` without a file"
 xonsh = "traces the calling script file; at the prompt it finds no file, and in `-c` it prints no line text"
 xoxo = "at the prompt, in `-c` and on standard input, traces every line typed or given there, functions defined before included, until `trace off` (or `set +x`)"
 notes = "In a script file it is Xonsh's."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
 topic = "the trace of `trace on`"
 xonsh = "goes to standard output, so `$(…)` of a traced script holds it"
 xoxo = "goes to standard error"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1208,18 +1205,18 @@ topic = "xoxo builtin `command`"
 xonsh = "no `command`"
 xoxo = "`command NAME ARGS…` runs NAME with no alias in the way (a builtin as itself, else the file in `$PATH`); `command -v NAME…` and `-V` say how a name runs, in bash's words; `-p` is an error"
 notes = "xoxo already replaces `jobs`, `fg`, `bg`, `source` and wraps `cd` the same way. An alias text can hold `command NAME …` (`alias l='command ls -d /'`)."
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
 topic = "xoxo builtin `help`"
 xonsh = "`help` is Python's; `help ls` runs a command `help`; `x?` and `x??` describe a Python object"
 xoxo = "`help NAME`: `type -a`'s lines, then the documentation of what runs (alias target, docstring, the builtins page, `man` or `--help`); `help(obj)` is Python's own help"
-reasons = ["bash"]
+reasons = ["bash/zsh compatibility"]
 decisions = [185]
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1229,7 +1226,7 @@ xoxo = "not available: `xoxo: completer: command not found`, status 127"
 notes = "xoxo's completion uses none of Xonsh's completers, so `completer add` changed nothing."
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1239,7 +1236,7 @@ xoxo = "not available: `xoxo: source-cmd: command not found`, status 127"
 notes = "The Windows part of Xonsh; never tested here."
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1249,7 +1246,7 @@ xoxo = "not available: `xoxo: timeit: command not found`, status 127"
 notes = "The string is Xonsh syntax, not xoxo's. `time CMD` is the file `/usr/bin/time`."
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1259,7 +1256,7 @@ xoxo = "not available: `xoxo: xonfig: command not found`, status 127"
 notes = "It writes Xonsh's rc, which xoxo does not read, and `xonfig info` described Xonsh (`shell type: best`, `history backend: json`): misleading here."
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1269,7 +1266,7 @@ xoxo = "not available: `xoxo: xreset: command not found`, status 127"
 notes = "That namespace holds xoxo's own handle, `__xoxo__`: after `xreset` every command line failed with `NameError: name '__xoxo__' is not defined`. `__xonsh__.ctx.clear()` still does the same and cannot be told apart from a legitimate use: unsupported, not removed."
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1279,7 +1276,7 @@ xoxo = "not available: `xoxo: xxonsh: command not found`, status 127"
 notes = "In xoxo it started xoxo (`xxonsh --version` printed `xoxo 0.1.0`): a name that lied."
 reasons = ["robustness"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1289,7 +1286,7 @@ xoxo = "removed from `builtins`: a `NameError`. **Probational**: restore them if
 notes = "They run Xonsh syntax, not xoxo's, and nothing in `src/xoxo` uses them. Xonsh's own code reaches them through `XSH.builtins`, a separate object, so `source-xonsh` keeps working."
 reasons = ["intent", "simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1298,7 +1295,7 @@ xonsh = "yes"
 xoxo = "no effect: xoxo has its own REPL"
 reasons = ["simplicity"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1307,7 +1304,7 @@ xonsh = "yes"
 xoxo = "pinned by xoxo, do not change them"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1316,7 +1313,7 @@ xonsh = "yes"
 xoxo = "`xoxo -c`"
 reasons = ["runtime"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1325,7 +1322,7 @@ xonsh = "–"
 xoxo = "`@@` as the first line makes top-level statements P"
 reasons = ["intent"]
 decisions = []
-status = "mvp"
+status = "built"
 
 [[row]]
 domain = "shell"
@@ -1334,4 +1331,4 @@ xonsh = "IPython's `pretty` (`$PRETTY_PRINT_RESULTS`), colors by `$COLOR_RESULTS
 xoxo = "rich's layout to the terminal's width, a table for a list of rows; `config.pretty = False` is `repr`"
 reasons = ["intent"]
 decisions = [201]
-status = "mvp"
+status = "built"
