@@ -27,11 +27,11 @@ COMMAND = "uv run python tools/gen_docs.py"
 INTRO = "coming_from_xonsh"
 INTRO_TITLE = "Coming from Xonsh"
 
-# id -> (what it means). The order is the legend's order.
+# id -> (what it means; empty when the id says it). The order is the legend's order.
 REASONS: dict[str, str] = {
     "intent": "what xoxo is for: lexical modes, left-to-right typing, predictable completion",
     "robustness": "fail loudly instead of guessing",
-    "bash/zsh compatibility": "bash's, zsh's or POSIX's way, judged better than xonsh's for that case",
+    "bash/zsh compatibility": "",
     "python": "Python's own rule, kept",
     "runtime": "forced by (or kept from) running on the xonsh runtime",
     "simplicity": "one way where xonsh has several",
@@ -172,7 +172,7 @@ def _table(rows: list[dict[str, Any]]) -> list[str]:
 def render_md(data: dict[str, Any]) -> str:
     meta = data["meta"]
     rows = data["row"]
-    headings = ["1. Things to unlearn"]
+    headings = ["1. Habit traps"]
     contents = []
     number = 1
     for dom in data["domain"]:
@@ -184,7 +184,10 @@ def render_md(data: dict[str, Any]) -> str:
         title = re.sub(r"^\d+\. ", "", heading)
         contents.append(f"[{title}](#{_slug(heading)})")
     page = "differences_from_xonsh.g.html"
-    reasons = [f"[{rid}]({page}#reason-{_slug(rid)})" for rid in REASONS]
+    reasons = [
+        f"- [{rid}]({page}#reason-{_slug(rid)})" + (f": {text}" if text else "")
+        for rid, text in REASONS.items()
+    ]
     out = [
         f"# {meta['title']}",
         "",
@@ -197,17 +200,13 @@ def render_md(data: dict[str, Any]) -> str:
         "",
         f"**Domains:** {' · '.join(contents)}",
         "",
-        f"**Reasons** (in the HTML page): {' · '.join(reasons)}",
+        "**Reasons**, given in the **why** column (the links group the rows of the HTML page):",
+        "",
+        *reasons,
         "",
         meta["intro"],
         "",
         "**Decisions** gives the numbers (`#n`) of the decisions the row comes from.",
-        "",
-        "**Why** gives the reasons:",
-        "",
-    ]
-    out += [f"- **{rid}**: {text}" for rid, text in REASONS.items()]
-    out += [
         "",
         "A row that is not built starts its xoxo cell with its status: "
         + ", ".join(f"**[{v}]**" for k, v in STATUSES.items() if k != "built")
@@ -265,6 +264,7 @@ code { background: var(--code); padding: .05em .3em; border-radius: 4px; font-si
 .controls { display: grid; gap: .6rem; margin: 1rem 0; position: sticky; top: 0; z-index: 1;
   background: var(--bg); padding: .5rem 0; border-bottom: 1px solid var(--line); }
 .row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+[hidden] { display: none !important; }
 .row > .label { color: var(--muted); font-size: .85rem; min-width: 4.5rem; }
 button.chip, label.chip { border: 1px solid var(--line); background: var(--chip); color: var(--fg);
   border-radius: 999px; padding: .15rem .7rem; font: inherit; font-size: .85rem; cursor: pointer; }
@@ -273,6 +273,7 @@ button.chip[aria-pressed="true"], label.chip:has(input:checked) {
 label.chip input { position: absolute; opacity: 0; pointer-events: none; }
 nav { margin: 1rem 0; display: grid; gap: .4rem; }
 nav a { font-size: .9rem; color: var(--accent); margin-right: .4rem; }
+nav ul { list-style: none; margin: 0; padding: 0; font-size: .9rem; }
 select { font: inherit; font-size: .85rem; padding: .2rem .4rem; border: 1px solid var(--line);
   border-radius: 8px; background: var(--card); color: var(--fg); max-width: 100%; }
 input[type="search"] { font: inherit; padding: .25rem .6rem; border: 1px solid var(--line);
@@ -283,12 +284,14 @@ article { background: var(--card); border: 1px solid var(--line); border-radius:
 article header { display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline;
   margin-bottom: .3rem; }
 article .topic { font-weight: 600; }
+.badge { border: 1px solid var(--accent); color: var(--accent); border-radius: 4px; padding: 0 .35rem;
+  font-size: .8rem; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem 1rem; }
 .cols .h { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
 .cols div { overflow-wrap: anywhere; min-width: 0; }
-.meta { margin-top: .4rem; display: flex; flex-wrap: wrap; gap: .3rem .6rem; font-size: .85rem;
-  color: var(--muted); }
-.badge { border: 1px solid var(--line); border-radius: 4px; padding: 0 .35rem; }
+.notes, .meta { margin-top: .4rem; font-size: .85rem; color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; gap: .4rem; border-top: 1px solid var(--line); padding-top: .5rem; }
+.meta span { border: 1px solid var(--line); background: var(--chip); border-radius: 4px; padding: 0 .5rem; }
 .empty { color: var(--muted); }
 @media (max-width: 40rem) { .cols { grid-template-columns: 1fr; } .cols .h.second { margin-top: .4rem; } }
 </style>
@@ -300,29 +303,32 @@ article .topic { font-weight: 600; }
 <p id="intro" class="muted"></p>
 <p class="muted">Generated from <code>docs/language/differences_from_xonsh.toml</code> by <code>tools/gen_docs.py</code>; do not edit.</p>
 <nav>
-  <div class="row" id="to-domain"><span class="label">Domains</span></div>
-  <div class="row" id="to-reason"><span class="label">Reasons</span></div>
+  <div><span class="muted">Reasons</span><ul id="to-reason"></ul></div>
 </nav>
 <div class="controls">
   <div class="row"><span class="label">Group by</span>
     <button class="chip" type="button" data-group="domain" aria-pressed="true">domain</button>
     <button class="chip" type="button" data-group="reason" aria-pressed="false">reason</button>
+    <button class="chip" type="button" data-group="status" aria-pressed="false">status</button>
   </div>
-  <div class="row" id="statuses"><span class="label">Status</span></div>
   <div class="row"><span class="label">Only</span>
     <select id="domain" aria-label="Filter by domain"><option value="">all domains</option></select>
     <select id="reason" aria-label="Filter by reason"><option value="">all reasons</option></select>
+    <select id="status" aria-label="Filter by status"><option value="">all statuses</option></select>
     <input id="q" type="search" placeholder="text in a row" aria-label="Search the rows"></div>
   <div class="muted" id="count"></div>
 </div>
+<nav>
+  <div class="row" id="to-domain"><span class="label">Domains</span></div>
+  <div class="row" id="to-status"><span class="label">Statuses</span></div>
+</nav>
 <div id="out"></div>
 </main>
 <script type="application/json" id="data">__DATA__</script>
 <script>
 "use strict";
 const DATA = JSON.parse(document.getElementById("data").textContent);
-const state = { group: "domain", status: new Set(Object.keys(DATA.statuses)),
-  domain: "", reason: "", q: "" };
+const state = { group: "domain", domain: "", reason: "", status: "", q: "" };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -330,26 +336,12 @@ const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 $("title").textContent = DATA.meta.title;
 $("intro").innerHTML = md(DATA.meta.intro);
 
-function chips(box, items, set, extra) {
-  for (const [key, label] of items) {
-    const l = document.createElement("label");
-    l.className = "chip";
-    const i = document.createElement("input");
-    i.type = "checkbox"; i.checked = true;
-    i.addEventListener("change", () => {
-      if (i.checked) set.add(key); else set.delete(key);
-      render();
-    });
-    l.append(i, label);
-    if (extra) l.title = extra[key] || "";
-    box.append(l);
-  }
-}
-chips($("statuses"), Object.entries(DATA.statuses), state.status, DATA.statuses);
 function setGroup(group) {
   state.group = group;
   for (const o of document.querySelectorAll("button[data-group]"))
     o.setAttribute("aria-pressed", String(o.dataset.group === group));
+  // Domains and statuses are listed only when grouped by them; reasons are also the legend.
+  for (const kind of ["domain", "status"]) $(`to-${kind}`).hidden = kind !== group;
 }
 for (const b of document.querySelectorAll("button[data-group]"))
   b.addEventListener("click", () => { setGroup(b.dataset.group); render(); });
@@ -358,6 +350,7 @@ const slug = (s) => s.toLowerCase().replace(/[^\\w\\- ]/g, "").replace(/ /g, "-"
 const titles = {
   domain: DATA.domains.map((d) => [d.id, d.title]),
   reason: Object.keys(DATA.reasons).map((id) => [id, id]),
+  status: Object.entries(DATA.statuses),
 };
 for (const [kind, items] of Object.entries(titles)) {
   for (const [id, title] of items) {
@@ -365,12 +358,18 @@ for (const [kind, items] of Object.entries(titles)) {
     const a = document.createElement("a");
     a.href = `#${kind}-${slug(id)}`;
     a.textContent = title;
-    $(`to-${kind}`).append(a);
+    if (kind === "reason") {
+      const li = document.createElement("li");
+      li.append(a, DATA.reasons[id]);
+      $(`to-${kind}`).append(li);
+    } else $(`to-${kind}`).append(a);
   }
   $(kind).addEventListener("change", (e) => { state[kind] = e.target.value; render(); });
 }
 
-// `#domain-ID` or `#reason-ID`: group that way and go to the heading.
+setGroup(state.group);
+
+// `#domain-ID`, `#reason-ID` or `#status-ID`: group that way and go to the heading.
 function jump() {
   const kind = location.hash.slice(1).split("-")[0];
   if (!(kind in titles)) return;
@@ -383,13 +382,14 @@ function jump() {
 }
 window.addEventListener("hashchange", jump);
 // A click on the link of the current hash fires no `hashchange`.
-document.querySelector("nav").addEventListener("click", (e) => {
-  if (e.target.hash === location.hash) { e.preventDefault(); jump(); }
-});
+for (const nav of document.querySelectorAll("nav"))
+  nav.addEventListener("click", (e) => {
+    if (e.target.hash === location.hash) { e.preventDefault(); jump(); }
+  });
 $("q").addEventListener("input", (e) => { state.q = e.target.value.toLowerCase(); render(); });
 
 function visible(r) {
-  if (!state.status.has(r.status)) return false;
+  if (state.status && state.status !== r.status) return false;
   // A domain holds the rows of its subdomains.
   const dom = DATA.domains.find((d) => d.id === r.domain);
   if (state.domain && state.domain !== r.domain && state.domain !== dom.parent) return false;
@@ -402,12 +402,13 @@ function card(r) {
   const a = document.createElement("article");
   const dom = DATA.domains.find((d) => d.id === r.domain);
   const topic = r.topic ? `<span class="topic">${md(r.topic)}</span>` : "";
-  const notes = r.notes ? `<div class="meta">${md(r.notes)}</div>` : "";
-  a.innerHTML = `<header>${topic}${r.unlearn ? '<span class="badge">to unlearn</span>' : ""}</header>
+  const notes = r.notes ? `<div class="notes">${md(r.notes)}</div>` : "";
+  const badge = r.unlearn ? '<span class="badge">habit trap</span>' : "";
+  a.innerHTML = `${topic || badge ? `<header>${topic}${badge}</header>` : ""}
     <div class="cols"><div class="h">xonsh</div><div class="h second">xoxo</div>
     <div>${md(r.xonsh)}</div><div>${md(r.xoxo)}</div></div>${notes}
     <div class="meta"><span>${esc(DATA.statuses[r.status])}</span>
-    <span>${esc(dom ? dom.title : r.domain)}</span><span>${r.reasons.map(esc).join(", ")}</span>
+    <span>${esc(dom ? dom.title : r.domain)}</span>${r.reasons.map((x) => `<span>${esc(x)}</span>`).join("")}
     ${r.decisions.length ? `<span title="decisions">${r.decisions.map((n) => "#" + esc(String(n))).join(" ")}</span>` : ""}</div>`;
   return a;
 }
@@ -416,6 +417,9 @@ function groups(rows) {
   if (state.group === "domain")
     return DATA.domains.map((d) => ({ id: d.id, title: d.title, note: d.intro || "",
       rows: rows.filter((r) => r.domain === d.id) }));
+  if (state.group === "status")
+    return Object.entries(DATA.statuses).map(([id, title]) => ({ id, title, note: "",
+      rows: rows.filter((r) => r.status === id) }));
   return Object.entries(DATA.reasons).map(([id, text]) => ({ id, title: id, note: text,
     rows: rows.filter((r) => r.reasons.includes(id)) }));
 }

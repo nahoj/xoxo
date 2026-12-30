@@ -4,7 +4,7 @@
 
 xoxo runs on Xonsh's runtime: the environment, aliases, `cd`, `source-bash`, job control, `$(…)`, `@(…)`. What changes is the syntax in front, the prompt and the completion. xoxo is installed apart from your Xonsh, and does not read Xonsh's rc files.
 
-## What to unlearn first
+## Habit traps
 
 - `x` to show a value
   - xoxo: `@ x` (`x` alone runs the command `x`)

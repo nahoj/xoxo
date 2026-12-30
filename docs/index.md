@@ -4,7 +4,7 @@ Welcome to xoxo documentation!
 
 - [README](https://github.com/nahoj/xoxo): a few examples, and how to install xoxo
 - [Language Tour](language/tour.md): the two modes, commands, globs, capturing, chains, failures, blocks.
-- [Coming from Xonsh](language/coming_from_xonsh.md): what stays, what to unlearn, how to run Xonsh code.
+- [Coming from Xonsh](language/coming_from_xonsh.md): what stays, habit traps, how to run Xonsh code.
 
 ### Learn More
 

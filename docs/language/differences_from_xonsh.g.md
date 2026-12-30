@@ -4,27 +4,25 @@ New to xoxo? Start with [Coming from Xonsh](coming_from_xonsh.md).
 
 *Generated from `docs/language/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. Edit the TOML, then run `uv run python tools/gen_docs.py`.* The same rows can be grouped by reason and filtered in [differences_from_xonsh.g.html](differences_from_xonsh.g.html).
 
-**Domains:** [Things to unlearn](#1-things-to-unlearn) · [Modes: how a line is read](#2-modes-how-a-line-is-read) · [Running and capturing](#3-running-and-capturing) · [The result object](#the-result-object) · [Failures](#4-failures) · [Words and strings (U side)](#5-words-and-strings-u-side) · [Environment variables](#6-environment-variables) · [Pipes, lists, redirections](#7-pipes-lists-redirections) · [Python side (P)](#8-python-side-p) · [Shell, configuration, scripts](#9-shell-configuration-scripts)
+**Domains:** [Habit traps](#1-habit-traps) · [Modes: how a line is read](#2-modes-how-a-line-is-read) · [Running and capturing](#3-running-and-capturing) · [The result object](#the-result-object) · [Failures](#4-failures) · [Words and strings (U side)](#5-words-and-strings-u-side) · [Environment variables](#6-environment-variables) · [Pipes, lists, redirections](#7-pipes-lists-redirections) · [Python side (P)](#8-python-side-p) · [Shell, configuration, scripts](#9-shell-configuration-scripts)
 
-**Reasons** (in the HTML page): [intent](differences_from_xonsh.g.html#reason-intent) · [robustness](differences_from_xonsh.g.html#reason-robustness) · [bash/zsh compatibility](differences_from_xonsh.g.html#reason-bashzsh-compatibility) · [python](differences_from_xonsh.g.html#reason-python) · [runtime](differences_from_xonsh.g.html#reason-runtime) · [simplicity](differences_from_xonsh.g.html#reason-simplicity)
+**Reasons**, given in the **why** column (the links group the rows of the HTML page):
+
+- [intent](differences_from_xonsh.g.html#reason-intent): what xoxo is for: lexical modes, left-to-right typing, predictable completion
+- [robustness](differences_from_xonsh.g.html#reason-robustness): fail loudly instead of guessing
+- [bash/zsh compatibility](differences_from_xonsh.g.html#reason-bashzsh-compatibility)
+- [python](differences_from_xonsh.g.html#reason-python): Python's own rule, kept
+- [runtime](differences_from_xonsh.g.html#reason-runtime): forced by (or kept from) running on the xonsh runtime
+- [simplicity](differences_from_xonsh.g.html#reason-simplicity): one way where xonsh has several
 
 What changes, for someone who knows Xonsh, in what they type and what they get back. xoxo runs on the Xonsh runtime (processes, environment, aliases, builtins, job control), so much of what happens after parsing is the same; the syntax in front of it is not. Xonsh behaviour was checked on Xonsh 0.25 with `xonsh --no-rc`.
 
 **Decisions** gives the numbers (`#n`) of the decisions the row comes from.
 
-**Why** gives the reasons:
-
-- **intent**: what xoxo is for: lexical modes, left-to-right typing, predictable completion
-- **robustness**: fail loudly instead of guessing
-- **bash/zsh compatibility**: bash's, zsh's or POSIX's way, judged better than xonsh's for that case
-- **python**: Python's own rule, kept
-- **runtime**: forced by (or kept from) running on the xonsh runtime
-- **simplicity**: one way where xonsh has several
-
 A row that is not built starts its xoxo cell with its status: **[in the backlog]**, **[undecided]**, **[not planned]**.
 
 
-## 1. Things to unlearn
+## 1. Habit traps
 
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
@@ -143,7 +141,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 | typed values (`$PATH` is a list, `*PATH`/`*DIRS` are `EnvPath`) | yes | same: the values live in Xonsh's `Env` | runtime |  |
 | a path variable assigned a reference to itself | `$PATH = "/opt/bin:$PATH"` keeps the entry `$PATH`, expanded at each read: `RecursionError` in every later command | the entry stands for the old entries, as in bash | bash/zsh compatibility, robustness |  |
 | unset in Python | `KeyError` | `KeyError` | python |  |
-| a bare name that Python does not define | `print(HOME)` is a `NameError` | it reads the environment, after locals, globals and builtins; the prompt and `xoxo-lsp` mark such names | intent |  |
+| a bare name that Python does not define | `print(HOME)` is a `NameError` | it also reads the environment | intent |  |
 | a value with no text form | commands get `str()` of it: `<built-in function print>`, `[1, 2]` | an error, when it is assigned to the environment, in a word that reads it and, for a global that is a variable by its name, when a command starts (`*PATH` and `*DIRS` lists and the other types Xonsh knows have a text form) | robustness |  |
 | `NAME=value` alone | – | assigns the string, as `NAME = v` would there (`x=3` gives `"3"`); with a pipe, `&` or a redirection it is an error | bash/zsh compatibility | #209 |
 | temporary change | `with @.env.swap(FOO=1):` | `with @.env.swap(FOO=1):`, same spelling, xoxo's own object (restores the previous values on exit, also after an exception, and removes a name that was unset); `__xonsh__.env.swap(…)` still happens to work (Xonsh links `__xonsh__` into builtins; undocumented) | runtime | #119 |
