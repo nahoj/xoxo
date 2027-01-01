@@ -4,7 +4,7 @@
 
 ## `Result`
 
-What `![…]`, `$ cmd` as a value, `j.wait()` and `$?` give. `from xoxo import Result`. Which streams it holds: [capture flags](language/reference.md#capture-flags).
+What `![…]`, `$ cmd` as a value, `j.wait()` and `$?` give. `from xoxo import Result`. Which streams it holds: [capture flags](language/reference.md#capture-flags). Adding a converter (`from xoxo import converter`): [converters](language/reference.md#converters).
 
 What a pipeline returns. True when it succeeded (`returncode` is 0); never equal to an int or str.
 

@@ -39,6 +39,7 @@ dev = [
     "pre-commit>=4",
     "pytest-xdist>=3.9.0",
     "jc>=1.27.0",
+    "pyyaml>=6",
 ]
 
 [tool.hatch.metadata]
@@ -93,7 +94,7 @@ module = "jedi.*"
 ignore_missing_imports = true
 follow_imports = "skip"
 
-# Not a dependency: `.yaml()` imports it if it is there.
+# Not a runtime dependency: `.yaml()` imports it if it is there.
 [[tool.mypy.overrides]]
 module = "yaml"
 ignore_missing_imports = true

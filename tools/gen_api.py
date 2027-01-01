@@ -37,7 +37,9 @@ ENTRIES = (
         "Result",
         "What `![…]`, `$ cmd` as a value, `j.wait()` and `$?` give. "
         "`from xoxo import Result`. Which streams it holds: "
-        "[capture flags](language/reference.md#capture-flags).",
+        "[capture flags](language/reference.md#capture-flags). Adding a converter "
+        "(`from xoxo import converter`): "
+        "[converters](language/reference.md#converters).",
         frozenset({"inverted"}),  # what `! p` calls
     ),
     Entry(

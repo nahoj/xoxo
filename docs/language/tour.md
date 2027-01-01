@@ -331,15 +331,6 @@ Reference: [truth](reference.md#truth). Its members, and those of a [`Job`](../p
 items = ![curl -s $API |-o].json()["items"]
 for f in ![git ls-files |-o].paths(): print(f.suffix)
 for entry in !(journalctl -f -o json).jsonl(): print(entry["MESSAGE"])
-
-from xoxo import converter
-
-@converter
-def lxml(text: str):          # in rc.xo, to have it in every session
-    import lxml.etree
-    return lxml.etree.fromstring(text.encode())
-
-![curl -s $URL |-o].lxml()
 ```
 
 Reference: [converters](reference.md#converters).

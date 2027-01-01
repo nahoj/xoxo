@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M73, T74, T75, M76, M77 and T78 to T87 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85), `git show 76042d6:project/TASKS.md` (T86, T87).
+M73, T74, T75, M76, M77, T78 to T87 and M88 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85), `git show 76042d6:project/TASKS.md` (T86, T87), `git show 2bf58e0:project/TASKS.md` (M88).
 
 ## Conventions for implementers
 
@@ -29,32 +29,6 @@ M73, T74, T75, M76, M77 and T78 to T87 are done and reviewed; their tasks: `git 
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
-
-## M88: Output converters on `Result` and `Job`
-
-The need: `@json curl …` and Xonsh's other output-format decorators (a user asks), as methods. Decorator aliases stay unsupported (decision 58). PO's wish, 2027-01-01.
-
-- `Result`: `.json()`, `.jsonl()`, `.lines()`, `.path()`, `.paths()`, `.yaml()`, `.toml()`, `.xml()`, each read from captured stdout. `![curl -s url |-o].json()`. Chosen over `.out.json()`: `.out` stays a plain `str`, and `.parse()` and `.lines()` are already methods.
-- A converter on a failed `Result` raises `CommandError`, like `$(…)` and `|>`. Stdout not captured: `NotCapturedError`, as `.out`.
-- On `Result` values are concrete (`.lines()` and `.paths()` are lists). On `Job`, `.lines()`, `.jsonl()` and `.paths()` are iterators over the output as it comes; `.json()`, `.path()`, `.yaml()`, `.toml()`, `.xml()` and custom ones are `.wait().x()`.
-- Values: as Xonsh's decorators (`xonsh/aliases.py`), except: `.jsonl()` skips blank lines; lines are split as `Job.lines()` does, and `.path()` and `.paths()` do not strip them; `.paths()` of no output is `[]` (`.path()`: `None`).
-- `.yaml()` imports PyYAML on first use; without it, an `ImportError` that says to install it in xoxo's environment (as `.parse()` and jc). No new dependency. No `.lxml()`.
-- Users add converters: `from xoxo import converter`, then `@converter` on `def name(text: str)`: `r.name()` and `j.name()` exist. Redefining a custom name replaces it (rc reloaded); a name that `Result` or `Job` already has is a `ValueError`.
-
-### [x] T88.1 Converters on `Result` and `Job`, and custom ones
-
-**Do:** the design above. Built-in ones are real methods with docstrings (`tools/gen_api.py` documents them); custom ones are found by `__getattr__`. Keep `Job`'s hint for `Result` attributes. `converter` is a public name of `xoxo`, lazy like the others. `.yaml()` needs a rule in `tests/test_layers.py` (first use only).
-**Done:** tables with a row per converter on both types, failure, not captured, a custom one, each refused name, a `break` out of `j.jsonl()` ending the job; `docs/python_api.g.md` regenerated.
-**Files:** `runtime/types.py` (or a module of its own), `xoxo/__init__.py`, tests.
-
-### [x] T88.2 Docs and hints
-
-**Do:**
-- The reference (Conversions) and the tour show the methods; adding `lxml` with `@converter` in `rc.xo` is the example of a custom one, also commented in `data/rc.xo`.
-- The hints of `@json cmd` etc. (`syntax/starts.py`, `_ALIAS_HINTS`) name the method: `![cmd |-o].json()`. `@thread`, `@unthread` keep theirs. `coming_from_xonsh.md`, the reference (Decorators) and the "decorator aliases" row of `differences_from_xonsh.toml` too (then `tools/gen_docs.py`).
-- Decision 58 is rewritten: their output formats are methods. Options set aside: `$(@json cmd)` built in (`$(…)` is a `str`); custom decorator aliases (Xonsh's hooks take its internal objects, which the Backend seam keeps out; `$(…)` would change type with the alias table; a custom one is `cmd |> f` or `@converter`).
-
-**Done:** hint rows; `tools/gen_docs.py` leaves no diff.
 
 ## [ ] T89 `map(f)` and `filter(f)` give a function
 

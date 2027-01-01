@@ -42,21 +42,15 @@ ASSIGNMENT_HINT = "start the statement with `@ ` to write Python here"
 # `@` and a dotted name: a decorator, or the start of xonsh's decorator alias.
 _DECORATOR_NAME = re.compile(r"[^\W\d]\w*(?:\.[^\W\d]\w*)*")
 ALIAS_MESSAGE = "xonsh decorator aliases are not supported"
-_PIPE = "convert the output with a value pipe: "
-_METHOD = "convert the captured output with a method: "
 _ALIAS_HINTS = {
     "thread": "run the command alone: capture is fixed by the form (`$(…)`, `![…]`)",
     "unthread": "run the command alone: capture is fixed by the form (`$(…)`, `![…]`)",
-    "json": _METHOD + "`![cmd |-o].json()`",
-    "jsonl": _METHOD + "`![cmd |-o].jsonl()`",
-    "yaml": _METHOD + "`![cmd |-o].yaml()`",
-    "toml": _METHOD + "`![cmd |-o].toml()`",
-    "xml": _METHOD + "`![cmd |-o].xml()`",
-    "lines": _METHOD + "`![cmd |-o].lines()`",
-    "path": _METHOD + "`![cmd |-o].path()`",
-    "paths": _METHOD + "`![cmd |-o].paths()`",
+    **{
+        name: f"convert the captured output with a method: `![cmd |-o].{name}()`"
+        for name in ("json", "jsonl", "yaml", "toml", "xml", "lines", "path", "paths")
+    },
 }
-_ALIAS_HINT_DEFAULT = _PIPE + "`cmd |> f`"
+_ALIAS_HINT_DEFAULT = "convert the output with a value pipe: `cmd |> f`"
 
 
 # The error of a refused `export` or `local`: where it ends, message, hint.
