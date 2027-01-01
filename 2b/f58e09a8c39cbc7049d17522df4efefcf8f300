@@ -1,0 +1,47 @@
+docs/config.md
+  s_f20a1c2e7f2faa::t_b0693b4295bbb9 105
+docs/language/coming_from_xonsh.md
+  s_f20a1c2e7f2faa::t_7a3af8cfbb4494 20
+docs/language/differences_from_xonsh.toml
+  s_f20a1c2e7f2faa::t_55d9223cedd5b0 287,1102
+docs/language/reference.md
+  s_f20a1c2e7f2faa::t_ef68e00c8960b9 124,413,969-999
+docs/language/tour.md
+  s_f20a1c2e7f2faa::t_3b58557a95b82c 326-346
+docs/technical/glossary.md
+  s_f20a1c2e7f2faa::t_ccc4df8551617e 69-70
+project/STATUS.md
+  s_f20a1c2e7f2faa::t_4d4f232c319ddc 3-4
+project/TASKS.md
+  s_f20a1c2e7f2faa::t_798fad7da337d2 50
+project/backlog/agent-proposed.md
+  s_f20a1c2e7f2faa::t_8904607e8f4469 25-26
+project/decisions.md
+  s_f20a1c2e7f2faa::t_1fdde34539063e 83,85-87
+src/xoxo/data/rc.xo
+  s_f20a1c2e7f2faa::t_78d4b8469ef697 73-82
+src/xoxo/syntax/starts.py
+  s_f20a1c2e7f2faa::t_810dd05aaa4e31 46,50-57
+tests/syntax/test_statement_start.py
+  s_f20a1c2e7f2faa::t_0624f2b67910ae 255-258,263-270
+docs/language/differences_from_xonsh.g.html
+  s_f20a1c2e7f2faa::t_20fe3212398506 92
+docs/language/differences_from_xonsh.g.md
+  s_f20a1c2e7f2faa::t_24feefb8dd0510 39,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2bf58e09a8c39cbc7049d17522df4efefcf8f300",
+  "prompts": {},
+  "sessions": {
+    "s_f20a1c2e7f2faa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39e12337-178e-4ed5-b198-54e6c8a5836e",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
