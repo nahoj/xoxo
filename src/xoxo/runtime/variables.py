@@ -47,6 +47,7 @@ from dataclasses import dataclass, field
 from types import CellType
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
+from xoxo.runtime.curried import CURRIED
 from xoxo.syntax.shell_names import is_shell_name
 
 if TYPE_CHECKING:  # it imports this module
@@ -831,13 +832,15 @@ class Builtins(dict[str, Any]):
     lambdas, comprehensions and class bodies.
 
     It is a copy of ``builtins`` without `_` (the last value displayed, which
-    changes). A builtin *added* later is found; one *replaced* later
-    (``builtins.open = …``) is not seen by xoxo code."""
+    changes), with xoxo's `map` and `filter` (``runtime.curried``). A builtin *added*
+    later is found; one *replaced* later (``builtins.open = …``) is not seen by xoxo
+    code."""
 
     def __init__(self, variable: Callable[[str], object]) -> None:
         """``variable``: the value of a variable that is set, else ``KeyError``."""
         super().__init__(vars(builtins))
         self.pop("_", None)
+        self.update(CURRIED)
         self._variable = variable
 
     def __missing__(self, name: str) -> object:

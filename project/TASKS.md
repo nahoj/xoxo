@@ -30,7 +30,7 @@ M73, T74, T75, M76, M77, T78 to T87 and M88 are done and reviewed; their tasks: 
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
 
-## [ ] T89 `map(f)` and `filter(f)` give a function
+## [x] T89 `map(f)` and `filter(f)` give a function
 
 The need: `xs |> map(str.strip) |> filter(None) |> list`. PO's wish, 2027-01-01.
 

@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.completion.contexts import CURSOR, P_TABLE, U_TABLE
-from tests.fakes import FakeSources
+from tests.fakes import FakeBackend, FakeSources
 from xoxo import completion
 from xoxo.completion import routes
 from xoxo.completion.analyze import Analyzer
@@ -18,6 +18,7 @@ from xoxo.completion.engine import Engine
 from xoxo.completion.providers import carapace, python
 from xoxo.completion.results import Candidate, Completion, ProviderResult
 from xoxo.completion.sources import Sources
+from xoxo.runtime.session import Session
 from xoxo.syntax import scan_u
 
 
@@ -75,6 +76,17 @@ ROWS = [
 @pytest.mark.parametrize(("text", "expected"), ROWS)
 def test_complete(text: str, expected: list[tuple[str, int, int]]) -> None:
     assert complete(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("x = ma", "map"), ("x = filt", "filter"), ("xs |> map(str.stri", "strip")],
+)
+def test_complete_around_the_sessions_map_and_filter(text: str, expected: str) -> None:
+    """xoxo's own (``runtime.curried``) are in the builtins of its namespace."""
+    namespace = Session(FakeBackend(), {}).namespace
+    result = Engine(FakeSources(namespace=namespace)).complete(text, len(text))
+    assert [c.text for c in result.items].count(expected) == 1
 
 
 PROGRAMS = [

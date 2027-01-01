@@ -711,6 +711,12 @@ All value pipes are at one level and left associative: `jq . <| data |> json.loa
 
 A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
+**`map` and `filter`.** In xoxo code, `map(f)` is `xs => map(f, xs)` and `filter(f)` (`filter(None)` too) is `xs => filter(f, xs)`: `xs |> map(str.strip) |> filter(None) |> list`.
+
+- The keywords of `map` go through (`map(f, strict=True)`, Python 3.14).
+- Any other call is Python's. Both are still types (`isinstance(x, map)`, `class M(map)`), though `type(x) is map` is false.
+- Imported Python modules have Python's.
+
 ### Arrow lambdas
 
 `x => expr` is Python's `lambda x: expr`, with its precedence, scopes and errors: `x => y => x + y` nests to the right, and `1 + x => x` is refused.

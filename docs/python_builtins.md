@@ -1,5 +1,13 @@
-Draft to rework. Things from Xonsh in Python code.
+Draft to rework. Things from Xonsh in Python code, and what xoxo changes in Python's builtins.
 
+
+### `map`, `filter`
+
+With a function alone, each gives a function of the iterable, for `|>`: see [the function side](language/reference.md#the-function-side-of--and-).
+
+```xoxo
+ls |> .splitlines() |> map(str.upper) |> list
+```
 
 ### `events`
 
