@@ -176,7 +176,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | Inline import `@.imp.json` | yes | same (`@.imp.json.dumps(x)`); a submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`) | intent | #119 |
 | One-line nested blocks | a syntax error (one compound statement per line, as Python) | `with open(p) as fh: for line in fh: print(line)`.<br>A clause on the next line lines up with its header as in Python (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; after `@ if`, at the column of `if`); on the same line it takes the innermost header that can (`if a: if b: x() else: y()`); a block after such a line is indented past its header's column, by any width; a compound statement may follow `;` too (`x(); if a: y()`) | intent |  |
 | Arrow lambdas `x => …` | – | `lambda x: …`; `=> …` is `lambda _=None: …`; a stage of `\|>` needs no parentheses | intent | #39 |
-| `map(f)`, `filter(f)` | Python's: `map(f)` is a `TypeError` | the function `xs => map(f, xs)`, for `\|>`: `xs \|> map(str.strip) \|> filter(None)`; any other call is Python's | intent |  |
+| `map(f)`, `filter(f)` | Python's: `map(f)` is a `TypeError` | the function `xs => map(f, xs)`, for `\|>`: `@ xs \|> map(str.strip) \|> filter(None)`; any other call is Python's | intent |  |
 | `&&`/`\|\|` in Python | `and`/`or` | syntax error | robustness |  |
 
 

@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M73, T74, T75, M76, M77, T78 to T87 and M88 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85), `git show 76042d6:project/TASKS.md` (T86, T87), `git show 2bf58e0:project/TASKS.md` (M88).
+M73, T74, T75, M76, M77, T78 to T87, M88 and T89 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85), `git show 76042d6:project/TASKS.md` (T86, T87), `git show 2bf58e0:project/TASKS.md` (M88), `git show e7ef2c1:project/TASKS.md` (T89).
 
 ## Conventions for implementers
 
@@ -29,17 +29,6 @@ M73, T74, T75, M76, M77, T78 to T87 and M88 are done and reviewed; their tasks: 
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
-
-## [x] T89 `map(f)` and `filter(f)` give a function
-
-The need: `xs |> map(str.strip) |> filter(None) |> list`. PO's wish, 2027-01-01.
-
-**Do:**
-- In xoxo code only (the session namespace's `__builtins__`, `runtime/variables.py`, `Builtins`, and sourced files'), `map(f)` is `xs => map(f, xs)` and `filter(f)` (`None` too) is `xs => filter(f, xs)`. Keywords go through (`map(f, strict=True)`, 3.14).
-- `map` and `filter` stay types, so no `maptype`: a metaclass makes `map(f, xs)` give Python's own object, `isinstance(x, map)` true for it, and `class M(map)` behave as a subclass of Python's. Imported Python modules see Python's.
-- Completion, hover and the compiled names still work on both.
-
-**Done:** a table (each form above, through `|>`, in a sourced file and in a function; `map()` and `filter()` errors as Python's); a completion row; the reference (value pipes) and `docs/python_builtins.md` say it. One session.
 
 ## M90: Captures through pipes
 

@@ -918,7 +918,7 @@ status = "built"
 domain = "python"
 topic = "`map(f)`, `filter(f)`"
 xonsh = "Python's: `map(f)` is a `TypeError`"
-xoxo = "the function `xs => map(f, xs)`, for `|>`: `xs |> map(str.strip) |> filter(None)`; any other call is Python's"
+xoxo = "the function `xs => map(f, xs)`, for `|>`: `@ xs |> map(str.strip) |> filter(None)`; any other call is Python's"
 reasons = ["intent"]
 decisions = []
 status = "built"
