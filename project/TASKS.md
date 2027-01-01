@@ -30,9 +30,22 @@ M73, T74, T75, M76, M77, T78 to T87, M88, T89 and M90 are done and reviewed; the
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
 
+## [ ] T92 A ^Z under `fg` of a thread job is not lost
+
+The need: CI on 3.14 failed `tests/e2e/test_pty.py::test_ctrl_z_under_fg_of_a_thread_job_leaves_it_running[sh]`: `fg` did not hear ^Z and waited for the job's end (PO, 2027-01-01). A user's ^Z can be lost the same way: a bug, not only a flaky row.
+
+Cause: the terminal's SIGTSTP stops the job's command and is also sent to xoxo. The job's thread sees the stopped command and sends `killpg(SIGCONT)` (`_install_job_waitpid`, `runtime/xonsh_jobtable.py`). If xoxo's handler (`_ctrl_z`) has not run by then, Linux discards the pending SIGTSTP, handler or not (checked 2027-01-01).
+
+**Do:** a thread that sees a job's command stopped by SIGTSTP tells the active `_ctrl_z()` block, before it sends SIGCONT, and the block takes it as a ^Z, as if its handler had run. Only an active block: a stop seen outside `fg` means nothing to a later one. Accepted: a `kill -TSTP` of a job's command by another program also makes a waiting `fg` leave. In `backlog/agent-proposed.md`, "^C and ^Z under `fg` of a thread job": the ^Z half goes; add, as not verified, that the same SIGCONT may drop a ^Z meant for a foreground command or a capture while a thread job runs.
+
+**Done:**
+- A row that does not rely on load: under `fg`, SIGTSTP (`os.kill`) to the job's command only, instead of the terminal's ^Z (what a discarded SIGTSTP leaves); then as the existing row (status 148, `Running`, `fg`, `fin 0`). The command is a plain program, not `sh -c`: xoxo would wait for the `sh` only. Without the fix it fails (reproduced 2027-01-01).
+- The `test_ctrl_z_under_fg_…` rows and `…_caught_a_ctrl_c_…` looped under load (Conventions, "Flaky tests"); `test_ctrl_z_of_other_code_does_not_stop_a_thread_job` passes.
+
+
 ## [ ] T91 `$(…)` and `<(L)` run in a thread
 
-**SKIP** in the run "M88, T89, M90, T91" (manager's note, 2027-01-01: stop before T91): that run ends once M90 is closed. Any later run takes this task as usual.
+**SKIP** in the run "M88, T89, M90, T91" (manager's note, 2027-01-01: stop before T91). Any later run takes this task as usual.
 
 The need: consistency. They are subshells run on the main thread as a shortcut; run them as a subshell stage is run (PO, 2027-01-01). After M90.
 
