@@ -1,0 +1,42 @@
+docs/language/reference.md
+  s_f20a1c2e7f2faa::t_d8658f0e605a96 714-719
+src/xoxo/runtime/curried.py
+  s_f20a1c2e7f2faa::t_85429d1b1ca7d0 3-64
+  s_f20a1c2e7f2faa::t_49a9f8ce00de22 1-2
+docs/language/differences_from_xonsh.g.html
+  s_f20a1c2e7f2faa::t_afb90ef99f4d76 92
+docs/language/differences_from_xonsh.g.md
+  s_f20a1c2e7f2faa::t_bbc1d46f2472e4 179
+docs/language/differences_from_xonsh.toml
+  s_f20a1c2e7f2faa::t_08cf1eb1a529c7 917-925
+docs/python_builtins.md
+  s_f20a1c2e7f2faa::t_76d80d2b2f7a53 1,4-11
+project/STATUS.md
+  s_f20a1c2e7f2faa::t_5b175d9ca79e0a 3-4
+project/TASKS.md
+  s_f20a1c2e7f2faa::t_cd031f288d9ceb 33
+src/xoxo/runtime/variables.py
+  s_f20a1c2e7f2faa::t_969ddabb575f2e 50,835-837,843
+tests/cases/chains.xo
+  s_f20a1c2e7f2faa::t_fa2a9957f44225 441-493
+tests/completion/test_engine.py
+  s_f20a1c2e7f2faa::t_eaf04b25f4a394 12,21,81-91
+tests/runtime/test_curried.py
+  s_f20a1c2e7f2faa::t_9a74896f96c2ec 1-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e7ef2c1a4747bd7bd55fcb9b37dfe35c366b7dc2",
+  "prompts": {},
+  "sessions": {
+    "s_f20a1c2e7f2faa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39e12337-178e-4ed5-b198-54e6c8a5836e",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
