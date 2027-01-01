@@ -16,7 +16,7 @@ from xoxo.runtime.aliases import THREADED, Group, resolve
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.convert import report_exit, to_stdin_bytes
 from xoxo.runtime.notfound import not_found_message
-from xoxo.runtime.streams import TempFiles, flush_std
+from xoxo.runtime.streams import Sink, TempFiles, flush_std
 from xoxo.runtime.types import Command, Redirect, Result
 
 if TYPE_CHECKING:
@@ -183,8 +183,8 @@ def _redirection(redirect: Redirect) -> str:
 
 
 class Plan:
-    """A pipeline ready to start: the temp files of its captures, here-strings and
-    stdin value, and the commands wired to them."""
+    """A pipeline ready to start: where its captures go, the temp files of its
+    here-strings and stdin value, and the commands wired to them."""
 
     def __init__(
         self,
@@ -194,17 +194,20 @@ class Plan:
         capture: Literal["", "out", "err", "both"],
         stdin: object = NO_STDIN,
         fds: Mapping[int, int] | None = None,
+        sink: Callable[[], Sink] | None = None,
     ) -> None:
         """``fds``: descriptors that stand for 0, 1 and 2 in the commands, a job's
         own (``semantics.start``); by default those of the thread's function
-        alias."""
+        alias. ``sink`` makes where a captured stream goes, by default a temp file
+        of the plan's."""
         if not cmds or len(joins) != len(cmds) - 1:
             raise ValueError("a pipeline needs one join between each pair of commands")
         feed = None if stdin is NO_STDIN else to_stdin_bytes(stdin)
         self.files = TempFiles(session.temp)
         try:
-            self.out = self.files.new() if capture in ("out", "both") else None
-            self.err = self.files.new() if capture in ("err", "both") else None
+            sink = sink or self.files.capture
+            self.out = sink() if capture in ("out", "both") else None
+            self.err = sink() if capture in ("err", "both") else None
             stdin_file = None if feed is None else self.files.new(feed)
             with_files = [
                 replace(
@@ -214,7 +217,9 @@ class Plan:
                 )
                 for c in cmds
             ]
-            self.wired = _wire(with_files, joins, stdin_file, self.out, self.err)
+            out = None if self.out is None else self.out.path
+            err = None if self.err is None else self.err.path
+            self.wired = _wire(with_files, joins, stdin_file, out, err)
             if fds is None and (threaded := THREADED.get()) is not None:
                 fds = threaded.fds
             if fds:
@@ -227,15 +232,15 @@ class Plan:
         self._pipefail = session.options.pipefail
 
     def result(self, statuses: tuple[int, ...]) -> Result:
-        """The ``Result`` of the run, with the bytes the files hold."""
+        """The ``Result`` of the run, with the bytes that were captured."""
         returncode = statuses[-1]
         if self._pipefail:  # the last command that failed, 0 when none did
             returncode = next((s for s in reversed(statuses) if s), 0)
         return Result(
             returncode,
             statuses,
-            None if self.out is None else self.files.data(self.out),
-            None if self.err is None else self.files.data(self.err),
+            None if self.out is None else self.out.data(),
+            None if self.err is None else self.err.data(),
             self.display,
             self.wired[-1].argv,
         )
@@ -266,7 +271,7 @@ def temporary_env(session: "Session", names: dict[str, str]) -> Iterator[None]:
 
 def report_not_found(session: "Session", proc: Proc, plan: Plan) -> None:
     """Write the not-found line where the command's stderr goes,
-    before the plan's files are read, so that a capture sees it."""
+    before the captures are read, so that one sees it."""
     if proc.not_found is None:
         return
     name = proc.not_found_name or plan.wired[proc.not_found].argv[0]

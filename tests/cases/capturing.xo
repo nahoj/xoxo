@@ -289,3 +289,96 @@ print(![echo a b |-o].words(), !(echo c).words())
 
 @ ![true |-o].parse()
 #? 1
+
+# A capture is a pipe (decision 2): more than it holds, from a program and from Python
+@ print(len($(head -c 1048576 /dev/zero)), len(${ head -c 1048576 /dev/zero }), len($(@ print("x" * 1048576))))
+#> 1048576 1048576 1048576
+
+# both streams at once, together and apart, by a list too
+big = "head -c 1048576 /dev/zero; head -c 1048576 /dev/zero >&2"
+r = ![sh -c @(big) |-oe]
+@ print(len(r.raw_out), len(r.raw_err), len($(sh -c @(big) |-e)), len($(sh -c "head -c 1048576 /dev/zero >&2" |-eO)))
+s = ![sh -c @(big) | cat; sh -c @(big) |-oe]
+@ print(len(s.raw_out), len(s.raw_err))
+#> 1048576 1048576 2097152 1048576
+#> 2097152 2097152
+
+# a background command that keeps a captured stream is waited for, as in bash
+def later(): $ sh -c "sleep 0.3; echo late" &
+x = $(@ later(); $ echo early)
+@ print(sorted(x.split()))
+y = ${ @ later(); $ echo early }
+@ print(sorted(y.split()))
+r = ![sh -c "echo early; { sleep 0.3; echo late; } &" |-o]
+@ print(sorted(r.out.split()))
+r = ![sh -c "echo early >&2; { sleep 0.3; echo late >&2; } &" |-e]
+@ print(sorted(r.err.split()))
+#> ['early', 'late']
+#> ['early', 'late']
+#> ['early', 'late']
+#> ['early', 'late']
+
+# a job that is a thread too: a subshell, a function alias
+def f():
+    import time
+    time.sleep(0.3)
+    print("from f")
+aliases["f"] = f
+def job(): $ ( sleep 0.3; echo late ) &
+def call(): $ f &
+x = $(@ job(); $ echo early)
+@ print(sorted(x.splitlines()))
+x = $(@ call(); $ echo early)
+@ print(sorted(x.splitlines()))
+r = ![sh -c "echo early"; f |-o]
+@ print(sorted(r.out.splitlines()))
+#> ['early', 'late']
+#> ['early', 'from f']
+#> ['early', 'from f']
+
+# nested captures
+def later(): $ sh -c "sleep 0.3; echo in" &
+x = $(echo $(@ later(); $ echo a) $(echo b))
+@ print(sorted(x.split()))
+#> ['a', 'b', 'in']
+
+# a capture in the thread of a stage, and of a job
+def later(): $ sh -c "sleep 0.3; echo late" &
+def big():
+    print(len(${ head -c 1048576 /dev/zero }), len($(@ later(); $ echo a).split()))
+aliases["big"] = big
+big | cat
+j = !(big)
+@ print(j.wait().out, end="")
+x = $((@ y = $(@ later(); $ echo a); $ echo @(len(y.split()))) | cat)
+@ print(x)
+#> 1048576 2
+#> 1048576 2
+#> 2
+
+# `exit`: nothing is left holding the pipe
+r = ![( exit 3 ) |-oe]
+@ print(r.returncode, repr(r.out))
+try: x = $(echo a; exit 4 |-e)
+except Exception as e: print(e.returncode, repr(e.output))
+#> 3 ''
+#> 4 'a\n'
+
+# nor after a redirection that fails, whoever keeps the exception
+def g():
+    try: $ echo a > /dev/stdout 2> /nonexistent/x
+    except Exception as e: return e
+x = $(@ kept = g(); $ echo done)
+@ print(x)
+x = $(echo | (@ kept = g(); $ echo done))
+@ print(x)
+#> done
+#> done
+
+# a background command that a stage's thread starts in a capture
+def later(): $ sh -c "sleep 0.3; echo late" &
+def f():
+    print(len($(@ later(); $ echo a).split()))
+aliases["f"] = f
+echo | f
+#> 2

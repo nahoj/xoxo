@@ -308,7 +308,7 @@ Operands are evaluated left to right. `&&` and `||` short-circuit. The words of 
 
 A pipeline is one job: its commands run concurrently, connected by pipes. Its words are expanded command by command, left to right. Whether a command is started before the words of the following commands are expanded is unspecified.
 
-The **current destination** is where the stdout of commands goes by default. It is the terminal, except during the evaluation of a form that captures stdout (a capture buffer) and of a redirected subshell or group (`( L ) > file`). It is dynamically scoped: it also applies to commands run by functions called during that evaluation, and Python's `sys.stdout` follows it. It is fixed when a job is started, so a background job keeps the destination it started with.
+The **current destination** is where the stdout of commands goes by default. It is the terminal, except during the evaluation of a form that captures stdout (a pipe) and of a redirected subshell or group (`( L ) > file`). It is dynamically scoped: it also applies to commands run by functions called during that evaluation, and Python's `sys.stdout` follows it. It is fixed when a job is started, so a background job keeps the destination it started with.
 
 For each pipeline the wiring is read from the text:
 
@@ -377,12 +377,14 @@ root = $(cd @(d) && git rev-parse --show-toplevel)    # cwd is unchanged afterwa
 ref  = $(git symbolic-ref -q --short HEAD || git rev-parse --short HEAD)
 ```
 
-In `$(L)`, the captured text is everything written to the capture buffer while `L` is evaluated, by every command of the list. A value pipe applies to it from outside:
+In `$(L)`, the captured text is everything written to the capture's pipe while `L` is evaluated, by every command of the list. A value pipe applies to it from outside:
 
 ```xoxo
 files = $(ls) |> .splitlines()
 n = $(git rev-list --count HEAD) |> int
 ```
+
+A capture is a pipe, as in other shells: `$(…)`, `${ … }` and a `![…]` with flags end when everything that holds the captured stream has closed it. So, as in bash, they wait for a background command or job started inside that keeps it: `$(sh -c 'server &')` waits for `server`, which `server > log &` does not do. ^C ends the wait. After ^Z a capture does not wait for the stopped command: it has what has come by then, and what the command writes once resumed is dropped.
 
 In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is the value of `X`, converted the same way. `![…]`, `$[…]` and `!(…)` are not words: a `Result` or a `Job` is not an argument.
 
@@ -393,7 +395,7 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 `&` follows one pipeline of commands, or one [subshell or group](#subshells) alone: `a && b &` is an error: write `( a && b ) &`. A job that is a subshell, a group or a function alias runs in a thread of the shell, and starts with the variables and the directory of that moment. It has a number and no pid: the shell says `[1]`, `jobs` lists it (`( … ) &`), and the shell says when it ends. It is not a process of its own:
 
 - it sees what the shell does later to the environment and to globals (Python objects are shared)
-- its stdout and stderr stay where the shell's were at its start: a later capture or redirection does not take them. A program of it still has a terminal as its stdout, when the shell's was one. To keep this, a file that is one of them is from then on appended to, by the shell too. A socket, which cannot be opened again, is not kept: the job writes where the shell writes at the time
+- its stdout and stderr stay where the shell's were at its start: a later capture or redirection does not take them, and a capture that it started in [waits for it](#running-and-capturing). A program of it still has a terminal as its stdout, when the shell's was one. To keep this, a file that is one of them is from then on appended to, by the shell too. A socket, which cannot be opened again, is not kept: the job writes where the shell writes at the time
 - its stdin is `/dev/null` unless redirected, as for a background command of a bash script
 - `fg` waits for it and gives its status. ^C then interrupts it as a foreground stage (below), with the status 130; if it goes on, as after a `time.sleep` or a blocking read, a second ^C gives the prompt back and leaves it in the background. `bg` has nothing to do: it runs already. There is nothing for `kill` to signal: kill its commands by pid
 - ^Z does not stop it: under `fg` it gives the prompt back (status 148) and the job goes on. A ^C during Python code at the prompt or under `fg` also sends `SIGINT` to the commands of the other such jobs, but does not stop their Python code

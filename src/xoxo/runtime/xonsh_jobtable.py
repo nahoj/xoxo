@@ -52,7 +52,7 @@ def install_silent_job_print() -> None:
 
 
 # xonsh gives the terminal with `tcsetpgrp(FD_STDERR, ...)`. In `$(... |-e)` or
-# `![... |-e]` fd 2 is the capture's file: the call fails with ENOTTY, which xonsh
+# `![... |-e]` fd 2 is the capture's pipe: the call fails with ENOTTY, which xonsh
 # ignores, and a child such as `bash -ic` stops itself (status 148). xoxo uses a
 # descriptor of its own, as bash's `shell_tty`.
 def install_terminal_fd() -> None:
@@ -82,6 +82,24 @@ def install_terminal_fd() -> None:
             signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
     xonsh_jobs.give_terminal_to = give_terminal_to
+
+
+def close_redirects(spec: Any) -> None:
+    """Close the shell's copy of the descriptors that the output redirections of
+    ``spec`` name as `/dev/fd/N`: a capture ends when no one holds its pipe (decision
+    2), and xonsh closes them when the pipeline ends, which for a job is at its
+    `wait`."""
+    for stream in (spec.stdout, spec.stderr):
+        if str(getattr(stream, "name", "")).startswith("/dev/fd/"):
+            stream.close()
+
+
+def close_started_redirects(pipeline: Any) -> None:
+    """``close_redirects`` for the commands of a background pipeline that have started
+    and have copies of their own. A thread's are closed when it ends."""
+    for spec, proc in zip(pipeline.specs, pipeline.procs, strict=False):
+        if not isinstance(proc, ProcProxyThread):
+            close_redirects(spec)
 
 
 def status(code: int | None) -> int:
@@ -265,6 +283,10 @@ class ThreadProcs:
         """For what this thread is starting: its own if it runs a stage, else new."""
         own = getattr(self._own, "order", None)
         return next(self._orders) if own is None else own
+
+    def in_job(self) -> bool:
+        """Whether this thread runs a `&` job's function alias (a negative order)."""
+        return getattr(self._own, "order", 0) < 0
 
     @contextlib.contextmanager
     def interruptible(self, order: int) -> Iterator[None]:
@@ -475,7 +497,7 @@ def _install_job_waitpid(in_stage: Callable[[], bool]) -> None:
     original = xonsh_jobs.proc_untraced_waitpid
 
     def in_job_thread() -> bool:
-        return in_stage() and THREAD_PROCS.order() < 0
+        return in_stage() and THREAD_PROCS.in_job()
 
     @functools.wraps(original)
     def proc_untraced_waitpid(
@@ -517,7 +539,8 @@ def install_thread_procs(in_stage: Callable[[], bool]) -> None:
     """Have ``THREAD_PROCS`` see the pipelines that a stage's thread starts
     (``in_stage()`` is true in that thread), end and follow the foreground ones of the
     main thread, hear the ^C that the main thread gets while a stage runs, and keep a
-    `&` job's commands going after ^Z."""
+    `&` job's commands going after ^Z. Have a thread close its redirections when it
+    ends (``close_redirects``)."""
     original = xonsh_jobs.add_job
     if getattr(original, "xoxo_wrapped", False):
         return
@@ -532,6 +555,18 @@ def install_thread_procs(in_stage: Callable[[], bool]) -> None:
     add_job.xoxo_wrapped = True  # type: ignore[attr-defined]
     xonsh_jobs.add_job = add_job
     _install_job_waitpid(in_stage)
+
+    run = ProcProxyThread.run
+
+    @functools.wraps(run)
+    def _run(proxy: Any) -> None:
+        try:
+            run(proxy)
+        finally:
+            if (spec := getattr(proxy, "spec", None)) is not None:
+                close_redirects(spec)
+
+    ProcProxyThread.run = _run
 
     signal_int = ProcProxyThread._signal_int
 

@@ -3,9 +3,9 @@
 Each function here defines one form that the lowering emits (the golden cases in
 ``tests/cases/`` show which form each construct becomes), in terms of the helpers
 below it: ``destination`` (file descriptors swapped for the extent of a ``with``,
-decision 3), ``subshell`` (the state a command can change, restored afterwards) and
-``TempFiles``. ``pipeline`` holds the plumbing: how a pipeline is wired to its temp
-files, how aliases are resolved, how a missing command is reported.
+decision 3), ``subshell`` (the state a command can change, restored afterwards),
+``CapturePipes`` and ``TempFiles``. ``pipeline`` holds the plumbing: how a pipeline is
+wired to them, how aliases are resolved, how a missing command is reported.
 """
 
 import contextlib
@@ -30,6 +30,7 @@ from xoxo.runtime.pipeline import (
     write_here_strings,
 )
 from xoxo.runtime.streams import (
+    CapturePipes,
     TempFiles,
     destination,
     flush_std,
@@ -44,6 +45,7 @@ from xoxo.runtime.types import (
     Owning,
     Redirect,
     Result,
+    decode,
 )
 
 if TYPE_CHECKING:
@@ -64,8 +66,9 @@ def run(
 ) -> Result:
     """Run a pipeline to completion and set ``$?``.
 
-    Captures and a stdin value go through temp files; they are removed whatever
-    happens, and so are the files of the commands' `<(L)` words (decision 197).
+    Captures go through pipes and a stdin value through a temp file; they are removed
+    whatever happens, and so are the files of the commands' `<(L)` words (decision
+    197).
     Raises ``SystemExit`` when the pipeline was an `exit` command.
     """
     temps = [t for c in cmds for t in c.temps]
@@ -88,13 +91,19 @@ def _run(
         return _run_group(session, resolved, capture, stdin, bang)
     if len(resolved[0]) > 1:
         resolved = [_as_stage(session, c) for c in resolved[0]], resolved[1]
-    plan = Plan(session, *resolved, capture, stdin)
-    with plan.files:
-        flush_std()
-        session.backend.sync_pwd()
-        proc = session.backend.start(plan.wired, background=False, line=plan.job_line)
-        report_not_found(session, proc, plan)
-        result = plan.result(proc.wait())
+    with _pipes(session) as pipes:
+        plan = Plan(session, *resolved, capture, stdin, sink=pipes.new)
+        with plan.files:
+            flush_std()
+            session.backend.sync_pwd()
+            proc = session.backend.start(
+                plan.wired, background=False, line=plan.job_line
+            )
+            report_not_found(session, proc, plan)
+            statuses = proc.wait()
+            if proc.stopped:
+                session.stops += 1
+            result = plan.result(statuses)
     if bang:
         result = result.inverted()
     session.last_result = result
@@ -235,7 +244,9 @@ def start(
                 os.kill(pid, signal.SIGTERM)
 
     pid = proc.pids[-1] if proc.pids else None
-    stream = None if plan.out is None else partial(follow, plan.out, lambda: proc.done)
+    stream = None
+    if plan.out is not None:
+        stream = partial(follow, plan.out.path, lambda: proc.done)
     return Job(plan.display, finish, lambda: proc.done, pid, stream, stop)
 
 
@@ -261,8 +272,9 @@ def capture(
     """`$(L)`, `$(A; B)`, `$(L |-e)`: what the lists write, as text (language reference,
     Running and capturing).
 
-    The thunks run in turn in a subshell whose ``streams`` go to a temp file: one
-    file for `both`, so that the order is exact. The value of the last is a
+    The thunks run in turn in a subshell whose ``streams`` go to a pipe: one pipe
+    for `both`, so that the order is exact. The text is all that was written until
+    the last holder of the pipe has closed it. The value of the last thunk is a
     ``Result`` (the parser sees to it): a failed one raises ``CommandError``, a
     successful one gives the text written, without its trailing newlines. `exit`
     inside ends the lists with its status (``$(exit 3)`` fails). A stream that is
@@ -271,20 +283,20 @@ def capture(
     ``subshell=False`` is `${ L }`: the lists run in the current context, so a
     `cd` stays and `exit` leaves the shell (2026-11-22).
     """
-    with TempFiles(session.temp) as files:
-        path = files.new()
+    with _pipes(session) as pipes:
+        pipe = pipes.new()
         value = _in_context(
-            session, thunks, capture_redirects(streams, path), subshell=subshell
+            session, thunks, capture_redirects(streams, pipe.path), subshell=subshell
         )
-        text = files.text(path)
+        text = decode(pipe.data())
     return _captured(value, text, streams)
 
 
 def procsub(session: "Session", thunks: Sequence[Thunk]) -> Owning:
-    """`<(L)`: what ``capture`` does with stdout, but the file is kept and the value
-    is its path, which the word owns (``Owning``): the command that holds the word
-    removes the file when it ends, else the session's temp dir does (decision 197).
-    A failed list raises as `$(…)` does."""
+    """`<(L)`: what ``capture`` does with stdout, but into a temp file, which is
+    kept. The value is its path, which the word owns (``Owning``): the command that
+    holds the word removes the file when it ends, else the session's temp dir does
+    (decision 197). A failed list raises as `$(…)` does."""
     files = TempFiles(session.temp)
     path = files.new()
     try:
@@ -324,7 +336,7 @@ def result(session: "Session", thunks: Sequence[Thunk], capture: Capture) -> obj
     last; it never raises on failure.
 
     Not a subshell: a `cd` inside stays. With ``capture``, the streams go to
-    their own temp files while the lists run and become the ``.out`` and ``.err``
+    their own pipes while the lists run and become the ``.out`` and ``.err``
     of the result; a stream not captured goes to the current destination.
     """
     return _capturing(session, lambda: _in_turn(thunks), capture)
@@ -492,24 +504,31 @@ def _redirections(
         yield flat
 
 
+def _pipes(session: "Session") -> CapturePipes:
+    """The pipes of a capture that this thread waits for."""
+    if session.backend.in_job():  # a ^Z at the prompt is not about it
+        return CapturePipes(lambda: 0)
+    return CapturePipes(lambda: session.stops)
+
+
 def _capturing(session: "Session", thunk: Thunk, capture: Capture) -> object:
-    """The value of ``thunk``; with ``capture``, its streams go to their own temp
-    files meanwhile and become the ``.out`` and ``.err`` of a ``Result`` value."""
+    """The value of ``thunk``; with ``capture``, its streams go to their own pipes
+    meanwhile and become the ``.out`` and ``.err`` of a ``Result`` value."""
     if not capture:
         return thunk()
-    with TempFiles(session.temp) as files:
-        out = files.new() if capture in ("out", "both") else None
-        err = files.new() if capture in ("err", "both") else None
+    with _pipes(session) as pipes:
+        out = pipes.new() if capture in ("out", "both") else None
+        err = pipes.new() if capture in ("err", "both") else None
         redirects = [
-            Redirect(fd, "w", str(path))
-            for fd, path in ((1, out), (2, err))
-            if path is not None
+            Redirect(fd, "w", str(pipe.path))
+            for fd, pipe in ((1, out), (2, err))
+            if pipe is not None
         ]
         with destination(redirects):
             value = thunk()
         texts = (
-            None if out is None else files.data(out),
-            None if err is None else files.data(err),
+            None if out is None else out.data(),
+            None if err is None else err.data(),
         )
     if not isinstance(value, Result):
         return value

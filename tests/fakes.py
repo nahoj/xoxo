@@ -39,6 +39,7 @@ class FakeProc:
         self.finished = True  # tests set False for a job that is still running
         self.not_found: int | None = None
         self.not_found_name: str | None = None
+        self.stopped = False
         self._statuses = statuses
 
     def wait(self) -> tuple[int, ...]:
@@ -324,6 +325,9 @@ class FakeBackend:
         os.chdir(path)
         self.env["OLDPWD"] = previous
         self.env["PWD"] = os.getcwd()
+
+    def in_job(self) -> bool:
+        return False
 
     def sync_pwd(self) -> None:
         """`xonsh_builtins.sync_pwd`'s rule; ``sync_pwd_calls`` counts the calls."""

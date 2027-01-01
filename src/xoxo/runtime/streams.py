@@ -1,31 +1,36 @@
-"""Temp files and file descriptors.
+"""Temp files, capture pipes and file descriptors.
 
 ``destination(redirects)`` is a context manager over file descriptors 0, 1 and 2 and
 the only code that swaps the process's descriptors: see its docstring for the rules.
 ``job_streams`` copies them for a background job that is a thread.
 ``TempDir`` is one private directory per session, made on first use and removed by
 ``Session.close``; ``TempFiles`` are one pipeline's files, removed when it ends.
+``CapturePipes`` are the pipes of one capture, read into memory as they are written.
 """
 
 import fcntl
 import itertools
 import os
+import select
 import shutil
 import stat
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Protocol
 
 from xoxo.runtime.aliases import THREADED, Threaded
 from xoxo.runtime.types import Redirect, RedirectError, decode
 
 
 class TempDir:
-    """The private directory of a session, where captures and stdin values live.
+    """The private directory of a session, where stdin values, `<(L)` and the
+    captures of jobs live.
 
     It is created on first use and removed by ``cleanup``, so a session that never
     needs a temp file leaves nothing behind.
@@ -69,6 +74,10 @@ class TempFiles:
             path.write_bytes(content)
         return path
 
+    def capture(self) -> "Sink":
+        """A fresh file for the commands to write a captured stream to."""
+        return _CaptureFile(self.new(), self)
+
     def adopt(self, paths: Iterable[str]) -> None:
         """Take charge of files made elsewhere (`<(L)`): removed with the others."""
         self._paths.extend(Path(p) for p in paths)
@@ -85,6 +94,110 @@ class TempFiles:
         """Remove the files that exist."""
         for path in self._paths:
             path.unlink(missing_ok=True)
+
+
+class Sink(Protocol):
+    """Where a captured stream goes: ``path`` for the redirections, and ``data``,
+    what was written there, once the commands have been waited for."""
+
+    @property
+    def path(self) -> Path: ...
+
+    def data(self) -> bytes: ...
+
+
+@dataclass(frozen=True)
+class _CaptureFile:
+    path: Path
+    files: TempFiles
+
+    def data(self) -> bytes:
+        return self.files.data(self.path)
+
+
+# How long one turn of the wait for the end of a pipe lasts.
+_TURN = 0.05
+
+
+class CapturePipe:
+    """The pipe of a capture that waits (decision 2): ``path`` names its write end for
+    redirections, and a thread reads the other end into memory as it is written, so
+    that no writer is held back."""
+
+    def __init__(self, stops: Callable[[], int]) -> None:
+        """``stops``: how many pipelines ^Z has stopped so far."""
+        read, self._write = os.pipe()
+        self.path = Path(f"/dev/fd/{self._write}")
+        self._stops = stops
+        self._stops_before = stops()
+        self._data = bytearray()
+        self._closed = False
+        self._keep = True
+        self._abandoned = False
+        self._reader = threading.Thread(target=self._read, args=(read,), daemon=True)
+        self._reader.start()
+
+    def data(self) -> bytes:
+        """What was written, up to the end of the file. The write end is closed here,
+        and the end comes once the others that hold it (a background command, a job
+        that is a thread) have closed theirs. After a ^Z, which leaves a stopped
+        command holding it, what has come so far."""
+        self._close_write()
+        while self._reader.is_alive():
+            # in turns: a stage's ^C arrives between two bytecodes only
+            self._reader.join(_TURN)
+            if self._stops() != self._stops_before:
+                break
+        return bytes(self._data)
+
+    def close(self) -> None:
+        """Give up what was not read: the read end is closed, so that a writer gets
+        SIGPIPE. After a ^Z the pipe is read on, and what comes is dropped, so that
+        `fg` lets the command end."""
+        self._close_write()
+        self._keep = False
+        if self._stops() == self._stops_before:
+            self._abandoned = True
+            self._reader.join()
+
+    def _close_write(self) -> None:
+        if not self._closed:
+            self._closed = True
+            os.close(self._write)
+
+    def _read(self, read: int) -> None:
+        # polled, not blocked in `read`: ``close`` ends it without the end of the file
+        ready = select.poll()
+        ready.register(read, select.POLLIN)
+        try:
+            while not self._abandoned:
+                if ready.poll(_TURN * 1000):
+                    if not (chunk := os.read(read, 65536)):
+                        return
+                    if self._keep:
+                        self._data += chunk
+        finally:
+            os.close(read)
+
+
+class CapturePipes:
+    """The pipes of one capture, closed together."""
+
+    def __init__(self, stops: Callable[[], int]) -> None:
+        self._stops = stops
+        self._pipes: list[CapturePipe] = []
+
+    def __enter__(self) -> "CapturePipes":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        for pipe in self._pipes:
+            pipe.close()
+
+    def new(self) -> CapturePipe:
+        pipe = CapturePipe(self._stops)
+        self._pipes.append(pipe)
+        return pipe
 
 
 def follow(path: Path, is_done: Callable[[], bool]) -> Iterator[bytes]:

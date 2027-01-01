@@ -250,7 +250,7 @@ def test_capture_err_is_appended_by_every_command() -> None:
     )
 
 
-def test_capture_both_uses_two_files() -> None:
+def test_capture_both_uses_two_pipes() -> None:
     backend, session = make(stdout=[b"out\n"], stderr=[b"err\n"])
     o = session.ops
     result = o.run([o.cmd(["x"])], capture="both")
@@ -411,8 +411,8 @@ def test_temp_files_are_removed_when_the_backend_fails() -> None:
 def test_one_temp_directory_per_session_removed_by_close() -> None:
     backend, session = make()
     o = session.ops
-    o.run([o.cmd(["x"])], capture="out")
-    o.run([o.cmd(["y"])], capture="err")
+    o.run([o.cmd(["x"])], stdin="a")
+    o.run([o.cmd(["y"])], stdin="b")
     directories = {f.parent for f in temp_files(backend)}
     assert len(directories) == 1
     (directory,) = directories
@@ -612,15 +612,16 @@ def test_nothing_is_left_behind_and_stdout_is_back() -> None:
     o.capture(lambda: o.run([o.cmd(["x"])]))
     after = os.fstat(1)
     assert (before.st_dev, before.st_ino) == (after.st_dev, after.st_ino)
-    assert list(session.temp._path.iterdir()) == []  # type: ignore[union-attr]
+    assert session.temp._path is None  # a capture is a pipe, not a file
 
 
 def test_nothing_is_left_behind_after_an_error() -> None:
     _, session = make((1,))
     o = session.ops
+    before = os.fstat(1)
     with pytest.raises(CommandError):
         o.capture(lambda: o.run([o.cmd(["false"])]))
-    assert list(session.temp._path.iterdir()) == []  # type: ignore[union-attr]
+    assert os.fstat(1).st_ino == before.st_ino
 
 
 def test_a_capture_inside_a_word_runs_before_the_outer_pipeline() -> None:

@@ -51,6 +51,7 @@ class Session:
         backend.bind_last_result(self._last_result)
         self.last_result = Result(0)
         self.interactive = False  # set by `start_session`: announce `p &`
+        self.stops = 0  # the pipelines that ^Z stopped: a capture then stops waiting
         # Copies of descriptors 1 and 2 as the session found them (`start_session`):
         # where `$[…]` writes. None: it writes where `![…]` does.
         self.own_streams: tuple[int, int] | None = None

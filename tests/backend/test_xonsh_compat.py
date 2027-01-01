@@ -391,6 +391,23 @@ def test_what_xoxo_wraps_to_reach_the_stages_on_ctrl_c(
     assert CommandPipeline._prev_procs_done.__wrapped__  # type: ignore[attr-defined]
 
 
+def test_what_xoxo_closes_so_that_a_capture_gets_its_end(
+    xonsh_session: XonshBackend,
+) -> None:
+    """``xonsh_jobtable.close_redirects``: the redirections of a command are files that
+    xonsh opens by name and keeps in its ``spec``; a proc has its spec (a thread's
+    ``run`` is wrapped), and a pipeline has its ``specs`` and ``procs`` in step."""
+    from xonsh.procs import specs
+    from xonsh.procs.pipelines import CommandPipeline
+    from xonsh.procs.proxies import ProcProxyThread
+
+    assert "return open(fname, mode" in inspect.getsource(specs.safe_open)
+    assert "p.spec = self" in inspect.getsource(specs.SubprocSpec)
+    made = inspect.getsource(CommandPipeline.__init__)
+    assert "self.specs = specs" in made and "self.procs = []" in made
+    assert ProcProxyThread.run.__wrapped__  # type: ignore[attr-defined]
+
+
 # --- the alias table  (T21.3) ----------------------------------------
 
 

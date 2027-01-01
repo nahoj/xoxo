@@ -1,3 +1,4 @@
+import gc
 import os
 import shutil
 import signal
@@ -21,7 +22,7 @@ from xoxo.runtime.aliases import (
     word_alias,
 )
 from xoxo.runtime.definitions import Definition
-from xoxo.runtime.types import Command, Redirect, RedirectError
+from xoxo.runtime.types import Command, CommandError, Redirect, RedirectError
 from xoxo.runtime.xonsh_aliases import MAIN_THREAD_BUILTINS
 from xoxo.runtime.xonsh_backend import XonshBackend
 from xoxo.syntax import SourceFile
@@ -591,6 +592,31 @@ def test_a_result_without_flags_lets_the_streams_through(
     assert value.returncode == 0  # type: ignore[attr-defined]
     seen = capfd.readouterr()
     assert (seen.out, seen.err) == ("a\nc\n", "b\n")
+
+
+def open_descriptors() -> int:
+    gc.collect()  # what other tests left to be closed
+    return len(os.listdir("/dev/fd"))
+
+
+def test_many_captures_leave_no_descriptor_open(session: Session) -> None:
+    o = session.ops
+    bad = replace(o.cmd(["true"]), redirects=(Redirect(2, "w", "/nonexistent/x"),))
+
+    def captures() -> None:
+        o.capture(lambda: o.run([INTERLEAVED]), streams="both")
+        o.result(lambda: o.run([INTERLEAVED]), capture="both")
+        o.run([INTERLEAVED, o.cmd(["cat"])], joins=("|",), capture="both")
+        with pytest.raises(CommandError):
+            o.capture(lambda: o.run([sh("exit 1")]))
+        with pytest.raises(RedirectError):
+            o.result(lambda: o.run([bad]), capture="both")
+
+    captures()  # what is opened once
+    before = open_descriptors()
+    for _ in range(20):
+        captures()
+    assert open_descriptors() == before
 
 
 # --- background jobs with real processes (T6.10) ------------------------------------

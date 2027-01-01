@@ -34,7 +34,7 @@ source text ──▶ scanner ──────────▶ tokens + frame s
                                                                           │
                      generated code calls  __xoxo__.run / capture / …  (Ops)
                                                                           │
-                     word expansion, temp files, fd swaps (pure Python)   ▼
+                     word expansion, pipes and temp files, fd swaps   ▼
                                     Backend.start(commands) ──▶ Xonsh run_subproc
 ```
 
@@ -72,6 +72,7 @@ One process. The main thread executes (the REPL loop calls `exec`). Other thread
 - **The warm-up thread** (`repl.completer.LazyCompleter.start`, from the first prompt's `pre_run`): one daemon thread that imports the engine and warms the commands index, `carapace --list`, the module list and jedi. A step that fails is skipped silently (an exception in a thread would print over the prompt); the first Tab that needs it does it again.
 - **The jedi worker** (`completion.providers.jedi`): one daemon thread with a queue (not a `ThreadPoolExecutor`, whose threads the interpreter joins at exit: ^D during the warm-up would wait for it). The caller waits up to `config.completion_timeout`; a late answer is kept for the next Tab on the same text; jedi cannot be cancelled. The language server's queries (hover, …) run on it too, through `submit`.
 - **Xonsh's threads**: reader threads and `ProcProxyThread` for callable aliases, and a daemon drain thread that `XonshBackend.start` runs for a background pipeline whose last command is a callable alias.
+- **Capture readers** (`streams.CapturePipe`): one daemon thread per pipe of a capture that waits. It needs the GIL: a C extension that holds it while writing more than a pipe holds would hang the capture.
 - **The language server**: pygls's asyncio loop on the main thread (sync, scan, scanner diagnostics, semantic tokens); the compile check, a pull of diagnostics, completion, symbols and the jedi queries run in pygls's thread pool, one completion at a time (a lock). The compile check also builds the document's file shadow, from its own parse.
 - **Stages and jobs that run Python code** (a subshell, a group or a function alias, in a pipeline or with `&`) run in Xonsh's `ProcProxyThread`, each in its own subshell, taken on the thread that builds the pipeline (`subshell.Fork`). `$?` and the directory stack are the thread's own too. On Linux the thread's cwd and umask are its own, and those of the threads and processes it starts (`unshare(CLONE_FS)`). A job of threads only has no pid; xoxo adds it to Xonsh's table (`xonsh_jobtable.add_thread_job`). Any other `p &` is processes.
 
@@ -92,9 +93,11 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 **The destination is a swap of file descriptors 0, 1 and 2** for the dynamic extent of a capture, a subshell's or a group's redirections or a value fed to a command (`runtime.streams.destination`, the only code that touches them; E4). Child processes inherit it, so does Python's `os.write`. Python's buffered `sys.stdout` and `sys.stderr` are flushed before each pipeline starts and at every swap boundary (`flush_std`): without it the order is wrong. Redirections of a subshell or a group are applied by xoxo (bash's order for dups: `( … ) 2>&1 > f` leaves stderr on the terminal); a command's own redirections are applied by Xonsh (decision 28). `$[…]` swaps 1 and 2 back to the session's own (`Session.own_streams`, copies made at start). In a function alias that runs in Xonsh's thread nothing is swapped: `Threaded.fds` holds the descriptors that stand for 0–2 there (a capture, or a redirected subshell or group, changes that map, per thread; `Threaded.point` makes `sys.stdout`/`sys.stderr` follow), and `pipeline._inherit` gives each command of a pipeline it starts `/dev/fd/N` redirections for them (decision 176).
 
-**Streams are wired with files, not pipes.** Captures, stdin values and `2>` over every command are redirections to temporary file paths; Xonsh's own capture modes are never used, and redirect tuples never carry int fds (E2: Xonsh's predictor reads them as argv). A command's `Redirect`s are `r`, `w`, `a` and `dup` only.
+**Streams are wired with paths** (decision 2), pipes as `/dev/fd/N`. Xonsh's own capture modes are never used, and redirect tuples never carry int fds (E2: Xonsh's predictor reads them as argv). A command's `Redirect`s are `r`, `w`, `a` and `dup` only.
 
-**Temp files** live in one private directory per session (`streams.TempDir`, created on first use, removed by `Session.close`, which `start_session` registers with `atexit` and the signal handlers call). A pipeline's files are made inside `run`/`start`, never while words are expanded, so an expansion error in a later word leaves nothing and a nested `$(…)` that runs during expansion cannot remove the outer pipeline's files. Each pipeline removes its own when it ends. `kill -9` leaves the directory.
+**A capture ends at end of file**, so no copy of its write end may outlive the command that was given it. Xonsh closes its files for `/dev/fd/N` redirections when a pipeline ends, for a job at its `wait`: `xonsh_jobtable.close_redirects` closes them sooner.
+
+**Temp files** (stdin values, `<(L)`, a job's captures) live in one private directory per session (`streams.TempDir`, created on first use, removed by `Session.close`, which `start_session` registers with `atexit` and the signal handlers call). A pipeline's files are made inside `run`/`start`, never while words are expanded, so an expansion error in a later word leaves nothing and a nested `$(…)` that runs during expansion cannot remove the outer pipeline's files. Each pipeline removes its own when it ends. `kill -9` leaves the directory.
 
 **Words are expanded before any command starts**: Python evaluates `cmd`, `word` and `redir` left to right before `run` is called (review G12). The "exactly one string" checks live in `Ops.redir` and `Ops.cmd`.
 
@@ -102,7 +105,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 **Statuses are normalized by the backend**: a signal `n` is `128+n`, a command that did not start is 127, a stopped (^Z) pipeline is 148. The not-found message is written by `runtime.pipeline.report_not_found` (called by `semantics.run` and `start`), not by a backend: the backend says which command it could not find (`Proc.not_found`, `Proc.not_found_name` for `command NAME`) and starts nothing, so user-facing text comes from one layer and a second backend cannot word it differently.
 
-**The compiler does not import the runtime**: the names generated code uses are `compiler/abi.py`, and a test checks that `runtime.ops.Ops` has each. `Ops` is the ABI; `runtime/semantics.py` defines what each form does, over `destination`, `subshell` and `TempFiles`.
+**The compiler does not import the runtime**: the names generated code uses are `compiler/abi.py`, and a test checks that `runtime.ops.Ops` has each. `Ops` is the ABI; `runtime/semantics.py` defines what each form does, over `destination`, `subshell`, `CapturePipes` and `TempFiles`.
 
 **Aliases are resolved by xoxo, before the backend** (`runtime.aliases.resolve`), so that Xonsh's alias evaluation never sees a text alias. Xonsh keeps the one table (`runtime.xonsh_aliases.XoxoAliases`) and runs builtins and other callables.
 

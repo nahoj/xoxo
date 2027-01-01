@@ -46,6 +46,9 @@ class Proc(Protocol):
     """The name that was looked for when it is not that command's first word (`command
     NAME` looks for NAME), else None."""
 
+    stopped: bool
+    """Set by ``wait``: ^Z stopped the pipeline, whose commands are still there."""
+
     def wait(self) -> tuple[int, ...]:
         """Wait; per-command statuses (signal n is 128+n, not started 127)."""
         ...
@@ -157,6 +160,10 @@ class Backend(Protocol):
 
     def chdir(self, path: str) -> None:
         """Change directory, updating `$PWD` and `$OLDPWD`."""
+        ...
+
+    def in_job(self) -> bool:
+        """Whether this thread is a `&` job's, which the terminal's ^Z does not stop."""
         ...
 
     def sync_pwd(self) -> None:

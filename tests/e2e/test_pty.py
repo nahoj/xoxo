@@ -1033,3 +1033,96 @@ def test_ctrl_z_of_a_thread_job_that_caught_a_ctrl_c_leaves_it_running(
         _until_prompt_after(fd, b"[1]+ f &")
         os.write(fd, b"jobs\r")
         _until_prompt_after(fd, b"Running")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param("x = $(@ later(); $ echo a)", id="capture"),
+        pytest.param("r = ![sh -c '{} & echo a' |-o]", id="result"),
+        pytest.param("(@ x = $(@ later(); $ echo a)) | cat", id="stage"),
+    ],
+)
+def test_ctrl_c_ends_the_wait_of_a_capture_for_a_background_command(
+    tmp_path: Path, line: str
+) -> None:
+    """The capture waits for what holds its pipe, a command that ^C does not reach."""
+    import subprocess
+
+    state, env = _pty_env(tmp_path)
+    marker = f"sleep 30.77{len(line)}"  # rows run at once
+    rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
+    rc.write_text(f"def later(): $ {marker} &\n")
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"echo ready\r"])
+        os.write(fd, f"{line.format(marker)}\r".encode())
+        _until_running(fd, marker)
+        assert not _at_prompt(_read_for(fd, 1.0)), "the capture did not wait"
+        _ctrl_c_to_the_prompt(fd)
+        os.write(fd, b"print('status', $?.returncode)\r")
+        _until_prompt_after(fd, b"status 130")
+    finally:
+        subprocess.run(["pkill", "-fx", marker])
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+
+
+@pytest.mark.parametrize(
+    ("line", "then", "shown", "mark"),
+    [
+        pytest.param("x = $({})", "1", b"1", "1", id="capture"),
+        pytest.param(
+            "r = ![{} |-o]",
+            "r.returncode, repr(r.out)",
+            b"148 'a\\n'",
+            "2",
+            id="result",
+        ),
+    ],
+)
+def test_ctrl_z_in_a_capture_gives_the_prompt_back_and_fg_lets_it_end(
+    tmp_path: Path, line: str, then: str, shown: bytes, mark: str
+) -> None:
+    """The stopped command keeps the pipe: the capture does not wait for it, and the
+    pipe is read on, so that it does not get SIGPIPE."""
+    marker = f"sleep 2.77{mark}"  # rows run at once
+    command = f"sh -c 'echo a; {marker}; echo b; exit 7'"
+    with _shell(tmp_path, marker) as (_, fd):
+        os.write(fd, f"{line.format(command)}\r".encode())
+        _until_running(fd, marker)
+        os.write(fd, b"\x1a")
+        _to_the_prompt(fd, 5)
+        os.write(fd, f"print({then})\r".encode())
+        _until_prompt_after(fd, shown)
+        os.write(fd, b"fg\r")
+        _until_prompt_after(fd, b"exit 7'")
+        os.write(fd, b"print('status', $?.returncode)\r")
+        _until_prompt_after(fd, b"status 7")
+
+
+def test_ctrl_z_at_the_prompt_does_not_end_the_wait_of_a_jobs_capture(
+    tmp_path: Path,
+) -> None:
+    later = b"sh -c 'while [ ! -e go ]; do sleep 0.05; done; echo late' &"
+    with _shell(tmp_path, "sleep 30.776") as (_, fd):
+        os.write(fd, b"def later(): $ " + later + b"\r")
+        _to_the_prompt(fd, 5)
+        job = b"( x = $(@ later(); $ echo a; $ touch in); print('got', repr(x)) ) &\r"
+        os.write(fd, job)
+        _to_the_prompt(fd, 5)
+        t0 = time.monotonic()
+        # no command of the job's may start once `sleep` has the terminal
+        while not (tmp_path / "home" / "in").exists():
+            assert time.monotonic() - t0 < 10, "the job did not get to its capture"
+            _read_for(fd, 0.1)
+        os.write(fd, b"sleep 30.776\r")
+        _until_running(fd, "sleep 30.776")
+        _read_for(fd, 0.5)  # it has the terminal
+        os.write(fd, b"\x1a")
+        _until_shown(fd, b"Stopped")
+        _read_for(fd, 0.5)  # the capture still waits
+        (tmp_path / "home" / "go").touch()
+        _until_shown(fd, b"got 'a\\nlate'")

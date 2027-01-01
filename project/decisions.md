@@ -16,9 +16,9 @@ Why: no Xonsh parser on the path; two front ends on one execer are avoided.
 
 ## 2. Stream wiring
 
-Captures, `2>` over every command, stdin values: redirections to temp-file paths. Never Xonsh's capture modes.
+A capture that waits (`$(…)`, `${ … }`, `![…]` with flags) is a pipe that a thread of xoxo's reads into memory; it ends at end of file. A job's captures (decision 204), stdin values and `<(L)` (197) are temp files. Xonsh is given paths for all of them (`/dev/fd/N` for a pipe), never its capture modes.
 
-Why: avoids Xonsh's threadable/PTY guessing; one mechanism.
+Options: temp files for the captures too (what a background command writes after is lost). Why: as other shells (the PO, 2027-01-01); paths avoid Xonsh's threadable/PTY guessing.
 
 ## 3. Current destination
 

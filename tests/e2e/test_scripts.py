@@ -876,6 +876,41 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
 _STARTUP_ATTEMPTS = 20
 
 
+def test_ctrl_c_during_the_wait_of_a_capture_kills_the_script(tmp_path: Path) -> None:
+    """The command has ended; the background one of its `sh`, which ignores ^C, holds
+    the capture's pipe."""
+    import signal
+    import time
+
+    state = tmp_path / "home"
+    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
+    env["HOME"] = str(state)
+    marker = "sleep 10.773"
+    shell = subprocess.Popen(
+        [sys.executable, "-m", "xoxo", "-c", f"x = $(sh -c '{marker} &')\n@ print(x)"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        cwd=tmp_path,
+        start_new_session=True,  # its own process group, as a terminal's ^C reaches it
+    )
+    try:
+        deadline = time.monotonic() + 30
+        while subprocess.run(["pgrep", "-fx", marker], capture_output=True).returncode:
+            assert time.monotonic() < deadline, "the command did not start"
+            time.sleep(0.05)
+        with pytest.raises(subprocess.TimeoutExpired):  # the capture waits
+            shell.wait(timeout=1)
+        os.killpg(shell.pid, signal.SIGINT)
+        # not `communicate`: `sleep` holds the script's stderr
+        assert shell.wait(timeout=5) == -signal.SIGINT
+    finally:
+        subprocess.run(["pkill", "-fx", marker])
+        shell.kill()
+    assert shell.communicate(timeout=30) == (b"", b"")
+
+
 def died_in_pythons_start(
     status: int, err: str, *, session_started: bool = False
 ) -> bool:

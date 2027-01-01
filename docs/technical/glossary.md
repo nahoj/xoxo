@@ -56,7 +56,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Uncaptured form**: `$[L]`: `![L]` with its stdout and stderr on the shell's own, whatever captures or redirections surround it: output that no caller can capture.
 
-**Current destination**: where the stdout of commands goes when nothing in the text says otherwise: the terminal, a capture buffer, or the file of a redirected subshell or group. Dynamically scoped: it also applies to commands run from functions called meanwhile.
+**Current destination**: where the stdout of commands goes when nothing in the text says otherwise: the terminal, a capture's pipe, or the file of a redirected subshell or group. Dynamically scoped: it also applies to commands run from functions called meanwhile.
 
 **Wiring**: where the stdin, stdout and stderr of a pipeline go, as read from the operators around it.
 

@@ -70,6 +70,7 @@ from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     THREAD_PROCS,
     add_thread_job,
+    close_started_redirects,
     ctrl_c_left_the_line_open,
     install_silent_job_print,
     install_terminal_fd,
@@ -156,6 +157,7 @@ class XonshProc:
         self.job_number = job_number
         self.not_found: int | None = None
         self.not_found_name: str | None = None
+        self.stopped = False
         # Callable aliases run inside xonsh: a thread has no pid, an unthreadable one
         # gives the shell's own, which is not the job's (`kill` would kill the shell).
         shell = os.getpid()
@@ -187,6 +189,7 @@ class XonshProc:
             # xonsh started nothing (a command was not found): it aborts the whole
             # pipeline, so every command reports the same status.
             return (_NOT_FOUND,) * self._command_count
+        self.stopped = bool(getattr(self._pipeline.proc, "suspended", False))
         return tuple(status(code) for code in self._pipeline.pipestatus)
 
     @property
@@ -204,6 +207,7 @@ class _ExitedProc:
     pids: tuple[int, ...] = ()
     job_number: int | None = None
     done = True
+    stopped = False
 
     def __init__(
         self,
@@ -259,6 +263,15 @@ def _redirect(redirect: Redirect) -> tuple[str, ...]:
         assert isinstance(redirect.target, int)
         return (_DUPS[(redirect.fd, redirect.target)],)
     return (_REDIRECTS[(redirect.fd, redirect.mode)], str(redirect.target))
+
+
+def _drop_tracebacks(error: BaseException | None) -> None:
+    """Forget where ``error`` and what caused it were raised. The frames hold the
+    redirect targets that xonsh opened before one failed: whoever kept the exception
+    would keep a capture's pipe open (decision 2)."""
+    while error is not None:
+        error.__traceback__ = None
+        error = error.__cause__ or error.__context__
 
 
 def _python_exit(code: object = None) -> NoReturn:
@@ -461,10 +474,13 @@ class XonshBackend:
             with stages(background or len(commands) > 1):
                 pipeline = run_subproc(cmds, captured="hiddenobject", envs=envs)
         except XonshError as error:  # a redirect target that cannot be opened
+            _drop_tracebacks(error)
             raise RedirectError(str(error).removeprefix("xonsh: ")) from error
         except SystemExit as exit_:  # `exit`: reported through take_exit
             return _ExitedProc(report_exit(exit_))
         else:
+            if background:
+                close_started_redirects(pipeline)
             if background and _is_thread_job(pipeline):
                 shown = (c.shown or shlex.join(c.argv) for c in resolved)
                 add_thread_job(pipeline, line or " | ".join(shown))
@@ -563,6 +579,9 @@ class XonshBackend:
         os.chdir(path)
         XSH.env["OLDPWD"] = previous
         XSH.env["PWD"] = os.getcwd()
+
+    def in_job(self) -> bool:
+        return THREAD_PROCS.in_job()
 
     def sync_pwd(self) -> None:
         sync_pwd()

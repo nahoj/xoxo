@@ -156,6 +156,10 @@ A callable alias started in a thread from inside an alias with `env` did not see
 
 
 
+### bug: redirect targets are left open when a later one fails
+
+`cmd > a 2> /nonexistent/x`: `resolve_redirects` opens `a`, then raises; nothing closes it but the garbage collector, and the exception's traceback keeps it. xoxo drops the tracebacks (`xonsh_backend._drop_tracebacks`).
+
 ## To do
 ### `disown`'s messages run together
 

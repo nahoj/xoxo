@@ -19,6 +19,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 - **^Z in a script** (found reviewing T84, there before): `xoxo s.xo` cannot be suspended, as xonsh ignores `SIGTSTP`; its command stops, and the script fails with `sleep 7: exit status 20`. bash stops with its command.
 
 - **A command in a thread cannot read the terminal when its pipeline has a process** (found 2027-01-01, probing): `( seq 5 | fzf ) | cat` gives nothing, `fzf` exits 2: the thread's commands stay in xoxo's process group while `cat`'s owns the terminal. bash runs it.
+- **A thread job's command stops other jobs' commands** (found doing T90.1, there before): `def later(): $ sh -c 'while :; do sleep 0.1; done' &`, `( later(); sleep 1.5; echo a ) &`, `sleep 30`: when the job runs `echo a`, the `sh` is stopped (state T). Probably a terminal call from the job's thread: the signal goes to xoxo's whole process group, which is not the terminal's then.
 
 ## Polish candidates
 
