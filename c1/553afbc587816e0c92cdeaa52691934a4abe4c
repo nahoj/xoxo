@@ -1,0 +1,61 @@
+docs/language/reference.md
+  s_f20a1c2e7f2faa::t_0539d3fb96e142 311,380,387-388,398
+docs/technical/architecture.md
+  s_f20a1c2e7f2faa::t_78d2c2d6ea724f 37,75,96,98-100,108
+docs/technical/glossary.md
+  s_f20a1c2e7f2faa::t_db5826817c878a 59
+project/STATUS.md
+  s_f20a1c2e7f2faa::t_1ee498f4525649 3-4,11,14
+project/TASKS.md
+  s_f20a1c2e7f2faa::t_4a48355228e36f 53
+project/backlog/agent-proposed.md
+  s_f20a1c2e7f2faa::t_3535cf95b21cdb 22
+project/backlog_xonsh/xonsh.md
+  s_f20a1c2e7f2faa::t_a1827482839a22 159-162
+project/decisions.md
+  s_f20a1c2e7f2faa::t_d4143fe08d5677 19,21
+src/xoxo/runtime/backend.py
+  s_f20a1c2e7f2faa::t_4631e129ef39bb 49-51,165-168
+src/xoxo/runtime/pipeline.py
+  s_f20a1c2e7f2faa::t_245544cbb08589 19,186-187,197,201-202,208-210,220-222,235,242-243,274
+src/xoxo/runtime/semantics.py
+  s_f20a1c2e7f2faa::t_1ed52fc7e49a28 6-8,33,48,69-71,94-106,247-249,275-277,286-287,289,291,296-299,339,507-513,515-516,519-521,523-525,530-531
+src/xoxo/runtime/session.py
+  s_f20a1c2e7f2faa::t_1a6f11b9e8f55e 54
+src/xoxo/runtime/streams.py
+  s_f20a1c2e7f2faa::t_6bdb2d534dfd7d 1,8,14,19,23,25,32-33,77-80,99-202
+src/xoxo/runtime/xonsh_backend.py
+  s_f20a1c2e7f2faa::t_97e504e9424da0 73,160,192,210,268-276,477,482-483,583-585
+src/xoxo/runtime/xonsh_jobtable.py
+  s_f20a1c2e7f2faa::t_709e5b62cff9dc 55,87-104,287-290,500,542-543,559-570
+tests/backend/test_xonsh_backend.py
+  s_f20a1c2e7f2faa::t_76a470d78840b9 1,25,597-621
+tests/backend/test_xonsh_compat.py
+  s_f20a1c2e7f2faa::t_33b21945028b8a 394-410
+tests/cases/capturing.xo
+  s_f20a1c2e7f2faa::t_58500e48878d48 292-384
+tests/e2e/test_pty.py
+  s_f20a1c2e7f2faa::t_5352273acb3a6b 1036-1128
+tests/e2e/test_scripts.py
+  s_f20a1c2e7f2faa::t_92e5f8a5fec8df 879-913
+tests/fakes.py
+  s_f20a1c2e7f2faa::t_d244b209666b57 42,329-331
+tests/runtime/test_ops.py
+  s_f20a1c2e7f2faa::t_52e3dc413dab10 253,414-415,615,621,624
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1553afbc587816e0c92cdeaa52691934a4abe4c",
+  "prompts": {},
+  "sessions": {
+    "s_f20a1c2e7f2faa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39e12337-178e-4ed5-b198-54e6c8a5836e",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
