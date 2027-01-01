@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- Next: T91 (the PO's wish list, 2027-01-01). The wishes that wait for the PO are at the end of `backlog/nahoj.md`.
+- Next: review M90, then the run ends: T91 is held back from it (manager's note, "stop before T91"). The wishes that wait for the PO are at the end of `backlog/nahoj.md`.
 - **Choices** (T90.1): after ^Z a capture does not wait for the stopped command, and what that writes once resumed is dropped (a job's `.wait()` goes on waiting). A capture also waits for a process that Python code started and that keeps the stream (`multiprocessing`'s servers), as bash would. `$(…)` stays on the main thread outside Linux; ^C in it waits for a blocking Python call.
 - **Choices** (T89, M88): in xoxo code `type(map(f, xs)) is map` is false, `isinstance` true (`runtime/curried.py`). In `runtime/types.py`: `r.json()`, not `r.out.json()`; `@converter` refuses a name starting with `_` too; a converter reports stdout not captured before a failed command. Moved to `backlog/agent-proposed.md`: completion of custom converters; the hint of `@error_raise`.
 - **Choices** (T90.2, T90.3): after `j.lines()`, `.out` is an error; `.wait()`, as `$(…)`, also waits for a background process that keeps the job's stream; a job's thread that writes to a pipe closed on it (`break`, leaving xoxo) ends silently with status 141, so `print` raises `BrokenPipeError` there; the blocked-job warning is written at once, also over a running full-screen program.

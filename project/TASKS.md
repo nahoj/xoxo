@@ -67,6 +67,8 @@ Decisions 2 and 204 are rewritten: options set aside: temp files (disk grows whi
 
 ## [ ] T91 `$(…)` and `<(L)` run in a thread
 
+**SKIP** in the run "M88, T89, M90, T91" (manager's note, 2027-01-01: stop before T91): that run ends once M90 is closed. Any later run takes this task as usual.
+
 The need: consistency. They are subshells run on the main thread as a shortcut; run them as a subshell stage is run (PO, 2027-01-01). After M90.
 
 Scope: `$(…)` and `<(L)`. `${ … }` and `{ … }` stay on the main thread. `( L )` alone stays too, for now: `backlog/nahoj.md`.
