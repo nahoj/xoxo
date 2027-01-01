@@ -1,6 +1,7 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- T84 to T87 are closed. Nothing is planned after them: the next tasks come from the PO or `backlog/`.
+- Next: M88, T89, M90, T91 (the PO's wish list, 2027-01-01). The wishes that wait for the PO are at the end of `backlog/nahoj.md`.
+- **Choices** (planning them), each in its task: `r.json()`, not `r.out.json()`; after `j.lines()`, `.out` is an error; `$(…)` stays on the main thread outside Linux; ^C in `$(…)` waits for a blocking Python call.
 - **Choices**: `disown` of a job that is a thread works, with a warning that leaving xoxo still waits for it (`docs/builtin_unix_commands.md`), and no such warning for a mixed job (`cmd | f &`), which also waits for its threads; in a function, only the value of `local -x X = v` reads the outer `X`, not the lines before it (decision 216).
 - **T84, beyond its text**: after ^Z the whole process group is continued, not the one command (its own children are stopped too), and also when xonsh waits in a `PopenThread`.
 - **Question** (T84, blocks nothing): `fg` on `( … ) &`, then ^Z: the prompt comes back and the job goes on, as a thread cannot be stopped. Is that right? Decision 8 has the options.

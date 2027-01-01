@@ -18,6 +18,8 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 - **No end notice after ^Z then `bg`** (found closing T84, there before): `sleep 5`, ^Z, `bg`: its end gives no `[1]+  Done …`, as only a job started with `&` is in `BackgroundJobs` (`runtime/jobs.py`). bash reports it.
 - **^Z in a script** (found reviewing T84, there before): `xoxo s.xo` cannot be suspended, as xonsh ignores `SIGTSTP`; its command stops, and the script fails with `sleep 7: exit status 20`. bash stops with its command.
 
+- **A command in a thread cannot read the terminal when its pipeline has a process** (found 2027-01-01, probing): `( seq 5 | fzf ) | cat` gives nothing, `fzf` exits 2: the thread's commands stay in xoxo's process group while `cat`'s owns the terminal. bash runs it.
+
 ## Polish candidates
 
 - **`![[[ -f x ]]]`** (found reviewing T83): "unclosed `[[`"; a blank is needed before the last `]`, though `$([[ -f x ]])` needs none. The `]]` that closes a test may be followed by `;&|)<>` (`_AFTER_CLOSER`, `syntax/scan_test.py`), not by the `]` of a form around it. `[[ a]] ]]` must stay as it is.
