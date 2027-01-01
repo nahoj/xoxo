@@ -1,0 +1,19 @@
+.claude/workflows/xoxo-milestones.js
+  s_f20a1c2e7f2faa::t_929c37b58dd269 6,8,275,295,489,581
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b99ebf7f6cc9dd098e25bda97e9ff046db163d9",
+  "prompts": {},
+  "sessions": {
+    "s_f20a1c2e7f2faa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39e12337-178e-4ed5-b198-54e6c8a5836e",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
