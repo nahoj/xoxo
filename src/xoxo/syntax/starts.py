@@ -43,17 +43,18 @@ ASSIGNMENT_HINT = "start the statement with `@ ` to write Python here"
 _DECORATOR_NAME = re.compile(r"[^\W\d]\w*(?:\.[^\W\d]\w*)*")
 ALIAS_MESSAGE = "xonsh decorator aliases are not supported"
 _PIPE = "convert the output with a value pipe: "
+_METHOD = "convert the captured output with a method: "
 _ALIAS_HINTS = {
     "thread": "run the command alone: capture is fixed by the form (`$(…)`, `![…]`)",
     "unthread": "run the command alone: capture is fixed by the form (`$(…)`, `![…]`)",
-    "json": _PIPE + "`cmd |> json.loads`",
-    "jsonl": _PIPE + "`cmd |> .splitlines()`, then `json.loads` on each line",
-    "yaml": _PIPE + "`cmd |> yaml.safe_load`",
-    "toml": _PIPE + "`cmd |> tomllib.loads`",
-    "xml": _PIPE + "`cmd |> ElementTree.fromstring`",
-    "lines": _PIPE + "`cmd |> .splitlines()`",
-    "path": _PIPE + "`cmd |> Path`",
-    "paths": _PIPE + "`cmd |> .splitlines()`, then `Path` on each line",
+    "json": _METHOD + "`![cmd |-o].json()`",
+    "jsonl": _METHOD + "`![cmd |-o].jsonl()`",
+    "yaml": _METHOD + "`![cmd |-o].yaml()`",
+    "toml": _METHOD + "`![cmd |-o].toml()`",
+    "xml": _METHOD + "`![cmd |-o].xml()`",
+    "lines": _METHOD + "`![cmd |-o].lines()`",
+    "path": _METHOD + "`![cmd |-o].path()`",
+    "paths": _METHOD + "`![cmd |-o].paths()`",
 }
 _ALIAS_HINT_DEFAULT = _PIPE + "`cmd |> f`"
 

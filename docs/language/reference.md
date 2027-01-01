@@ -121,7 +121,7 @@ A Python statement takes the rest of its line, so capture flags that follow one 
 
 ### Decorators
 
-A decorator line starts with `@` immediately followed by a name, and ends after the decorator expression, as in Python. The expression may itself start with `@.`: `@@.imp.functools.cache` is the decorator `@.imp.functools.cache` (`@@` alone on the first line of a file is still the default switch). `@name` followed by more text on the same line is an error: it is how Xonsh writes its decorator aliases (`@thread cmd`, `@json curl …`), which xoxo does not have; write a value pipe such as `curl … |> json.loads` instead (nothing for `@thread` and `@unthread`, since capture behaviour is fixed). In U mode, a statement starting with `@(` is a command; decorators of the form `@(expr)` are only available where the default mode is P.
+A decorator line starts with `@` immediately followed by a name, and ends after the decorator expression, as in Python. The expression may itself start with `@.`: `@@.imp.functools.cache` is the decorator `@.imp.functools.cache` (`@@` alone on the first line of a file is still the default switch). `@name` followed by more text on the same line is an error: it is how Xonsh writes its decorator aliases (`@thread cmd`, `@json curl …`), which xoxo does not have. Their output formats are [methods](#converters) (`![curl … |-o].json()`); nothing replaces `@thread` and `@unthread`, since capture behaviour is fixed. In U mode, a statement starting with `@(` is a command; decorators of the form `@(expr)` are only available where the default mode is P.
 
 ```xoxo
 @functools.cache
@@ -410,7 +410,7 @@ j = !(make)               # a Job
 print(j.returncode)       # error: use `.wait().returncode`, or `![…]` to run and wait
 ```
 
-`j.lines()` and `j.chunks()` give the job's stdout while it runs: lines as text without their newline, or the bytes of each read. At the end they wait for the job and raise `CommandError` if it failed, as `$(…)` does. Closing one early (`break`, an exception, ^C) ends the job's processes with `SIGTERM`, and its status raises nothing. One reader per job: a second call, or one after `.wait()`, is a `RuntimeError` (use `.wait().out`); `!(p |-O)` has no stdout to read.
+`j.lines()` and `j.chunks()` give the job's stdout while it runs: lines as text without their newline, or the bytes of each read; `j.jsonl()` and `j.paths()` make a value of each line ([converters](#converters)). At the end they wait for the job and raise `CommandError` if it failed, as `$(…)` does. Closing one early (`break`, an exception, ^C) ends the job's processes with `SIGTERM`, and its status raises nothing. One reader per job: a second call, or one after `.wait()`, is a `RuntimeError` (use `.wait().out`); `!(p |-O)` has no stdout to read.
 
 ```xoxo
 for line in !(tail -f log).lines():
@@ -964,6 +964,37 @@ r.out                     # 'a\n'
 ```xoxo
 ![ls -l |-o].parse()                  # a list of dicts
 ![cat /etc/hosts |-o].parse("hosts")
+```
+
+### Converters
+
+A [`Result`](../python_api.g.md#result) that captured stdout (`![… |-o]`, `j.wait()`) has methods that read it as a value:
+
+- `.json()`, `.yaml()`, `.toml()`: the parsed document. `.yaml()` needs PyYAML in xoxo's environment.
+- `.xml()`: the root `Element`, by `xml.etree.ElementTree`
+- `.jsonl()`: a list, one value per line; blank lines are skipped
+- `.lines()`: the lines, without their newline
+- `.path()`, `.paths()`: the first line, or each line, as a `Path`, not stripped
+
+When the command failed they raise `CommandError`, as `$(…)` does; when stdout was not captured the error is that of `.out`.
+
+A [`Job`](../python_api.g.md#job) has them too: its `.lines()`, `.jsonl()` and `.paths()` are iterators over the output [as it comes](#background), and the others wait for the job.
+
+Add your own with `@converter` on a function from the text to a value: `r.name()` and `j.name()` then exist (the latter waits). Defining a name again replaces it; a name that `Result` or `Job` already has, or one that starts with `_`, is a `ValueError`.
+
+```xoxo
+items = ![curl -s $API |-o].json()["items"]
+for f in ![git ls-files |-o].paths(): print(f.suffix)
+for entry in !(journalctl -f -o json).jsonl(): print(entry["MESSAGE"])
+
+from xoxo import converter
+
+@converter
+def lxml(text: str):          # in rc.xo, to have it in every session
+    import lxml.etree
+    return lxml.etree.fromstring(text.encode())
+
+![curl -s $URL |-o].lxml()
 ```
 
 ### Python value to stdin [provisional]

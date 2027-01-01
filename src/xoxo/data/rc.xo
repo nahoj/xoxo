@@ -70,6 +70,16 @@ if shutil.which("atuin"):
 # False: Python's repr.
 # config.pretty = True
 
+# --- Converters ---------------------------------------------------------------------
+# Captured output as a value: `![cmd |-o].json()`, `.lines()`, `.paths()`, etc. are
+# built in. Your own, here `![cmd |-o].lxml()` (needs lxml in xoxo's environment):
+# from xoxo import converter
+#
+# @converter
+# def lxml(text: str):
+#     import lxml.etree
+#     return lxml.etree.fromstring(text.encode())
+
 # --- Hooks --------------------------------------------------------------------------
 # Lists of functions the interactive prompt calls around each input it runs (not
 # scripts, `xoxo -c`, `source` or this file). `$?` is not changed by them; an exception

@@ -36,7 +36,7 @@ A row that is not built starts its xoxo cell with its status: **[in the backlog]
 | for one command | `$FOO='bar' cmd` (the value is a Python expression: `$FOO=bar cmd` is a `NameError`) | `FOO=bar cmd`; `$FOO=… cmd` is an error | bash/zsh compatibility |  |
 |  | `cmd e> err.txt`, `a>`, `e>o` | `2> err.txt`, `&>`, `2>&1`<br>an error when the word before `>` is exactly `e o a err out all`; `e >f`, `'e'>f`, `x2> f` are ordinary. | bash/zsh compatibility |  |
 | `&&`, `\|\|` | between commands; also `and`/`or`; in Python mode `&&` means `and` | between commands only; in P they are errors (write `and`/`or`); a Python operand only as the last one: `make && @ notify()`.<br>`cmd1 and cmd2` is not a chain: `and` and `or` are not operators between commands. | bash/zsh compatibility, robustness |  |
-| decorator aliases | `@thread`, `@unthread`, `@error_raise`, `@lines`, `@json`, `@path`… | none (removed from the alias table too): capture is fixed, failures follow the failure rules, conversions are value pipes (`\|> json.loads`, `\|> .splitlines()`, `\|> Path`).<br>`@name text` is an error. | simplicity, robustness | #58 |
+| decorator aliases | `@thread`, `@unthread`, `@error_raise`, `@lines`, `@json`, `@path`… | none (removed from the alias table too): capture is fixed, failures follow the failure rules, output formats are methods of a `Result` or a `Job` (`![cmd \|-o].json()`, `.lines()`, `.paths()`, etc.; your own with `@converter`).<br>`@name text` is an error. | simplicity, robustness | #58 |
 
 
 ## 2. Modes: how a line is read
@@ -79,7 +79,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 |---|---|---|---|---|
 | exit status | `.returncode`, `.rtn` | `.returncode` | runtime |  |
 | every status of a pipeline | `.pipestatus` | `.pipestatus` | runtime |  |
-| stdout / stderr | `.out` (stripped), `.err`, `.output`, `.errors`, `.lines` | `.out`, `.err` (not stripped; an error when not captured), `.raw_out`, `.raw_err` (Xonsh has them too) | robustness |  |
+| stdout / stderr | `.out` (stripped), `.err`, `.output`, `.errors`, `.lines` | `.out`, `.err` (not stripped; an error when not captured), `.lines()` (a method), `.raw_out`, `.raw_err` (Xonsh has them too) | robustness |  |
 | streaming a command's output | iterate a `CommandPipeline` (`itercheck`) | `Job.lines()` and `.chunks()`: `!(tail -f log).lines()`; closing them early ends the job | runtime | #204 |
 | structured output | none built in | `.parse()`: jc's parser for the command, or the one named; jc is optional | runtime | #204 |
 | truth | true when status is 0 | same | runtime |  |

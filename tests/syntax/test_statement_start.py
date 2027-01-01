@@ -252,26 +252,22 @@ def test_the_mode_after_a_semicolon(text: str, default: Mode, expected: str) -> 
     assert marks(text, default) == expected
 
 
+def _method(name: str) -> str:
+    return f"convert the captured output with a method: `![cmd |-o].{name}()`"
+
+
 # (statement, the text of the error, the hint's first words)
 ALIAS_ERRORS = [
     ("@thread echo hi", "echo hi", "run the command alone"),
     ("@unthread echo hi", "echo hi", "run the command alone"),
-    (
-        "@json curl x",
-        "curl x",
-        "convert the output with a value pipe: `cmd |> json.loads`",
-    ),
-    ("@lines ls", "ls", "convert the output with a value pipe: `cmd |> .splitlines()`"),
-    (
-        "@path which sh",
-        "which sh",
-        "convert the output with a value pipe: `cmd |> Path`",
-    ),
-    (
-        "@yaml cat x",
-        "cat x",
-        "convert the output with a value pipe: `cmd |> yaml.safe_load`",
-    ),
+    ("@json curl x", "curl x", _method("json")),
+    ("@jsonl cat x", "cat x", _method("jsonl")),
+    ("@lines ls", "ls", _method("lines")),
+    ("@path which sh", "which sh", _method("path")),
+    ("@paths ls", "ls", _method("paths")),
+    ("@yaml cat x", "cat x", _method("yaml")),
+    ("@toml cat x", "cat x", _method("toml")),
+    ("@xml cat x", "cat x", _method("xml")),
     ("@error_raise false", "false", "convert the output with a value pipe: `cmd |> f`"),
     ("@deco(1) x", "x", "convert the output with a value pipe: `cmd |> f`"),
     ("@a.b  x y # c", "x y # c", "convert the output with a value pipe: `cmd |> f`"),

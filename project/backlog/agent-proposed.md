@@ -22,6 +22,8 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 ## Polish candidates
 
+- **Completion of custom converters** (M88): `r.⇥` and `j.⇥` do not offer them, as `__getattr__` finds them (`runtime/types.py`).
+- **The hint of `@error_raise` and `@error_ignore`** (found doing T88.2, there before) says to "convert the output with a value pipe" (`syntax/starts.py`, `_ALIAS_HINT_DEFAULT`): their xoxo forms are the failure rules and `r.check_returncode()`.
 - **`![[[ -f x ]]]`** (found reviewing T83): "unclosed `[[`"; a blank is needed before the last `]`, though `$([[ -f x ]])` needs none. The `]]` that closes a test may be followed by `;&|)<>` (`_AFTER_CLOSER`, `syntax/scan_test.py`), not by the `]` of a form around it. `[[ a]] ]]` must stay as it is.
 - **`export` as an operand** (T73.9): it is highlighted as a command and `X=word` after it as a plain word (`syntax/highlight.py`), and completion does not know `X` before the line runs (`syntax/bound_names.py`). Set aside: the task kept the scanner's tokens.
 - **A thread job's Python writes to descriptors** (T72.5): `os.system` or `os.write` in a function alias run with `&` follows the shell's descriptors; only `print` and its commands keep the job's. Set aside in M73: it follows from decision 206 (no descriptor table per thread).

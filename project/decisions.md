@@ -80,9 +80,11 @@ Why: Xonsh refuses them at run time, after earlier statements ran; a static erro
 
 ## 58. Decorator aliases
 
-Not supported. `@name` followed by more text on the line is an error whose hint gives the xoxo form (`@json curl …` → `curl … |> json.loads`). Xonsh's own `@…` aliases are removed from `XSH.aliases` at backend start. Python decorators alone on their line are P.
+Not supported. Their output formats are methods of `Result` and `Job` (`![curl … |-o].json()`). `@name` followed by more text on the line is an error whose hint gives the xoxo form. Xonsh's own `@…` aliases are removed from `XSH.aliases` at backend start. Python decorators alone on their line are P.
 
-Why: their roles (capture mode, failure mode, output conversion) are covered by capture forms, failure rules and value pipes; keeps `@name` free.
+Options: `$(@json cmd)` built in (`$(…)` is a `str`); custom decorator aliases (Xonsh's hooks take its internal objects, which the Backend seam keeps out; `$(…)` would change type with the alias table; a custom one is `cmd |> f` or `@converter`).
+
+Why: capture forms and failure rules cover the other roles (capture mode, failure mode); keeps `@name` free.
 
 ## 85. jedi without live objects
 

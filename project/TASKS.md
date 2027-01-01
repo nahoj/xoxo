@@ -47,7 +47,7 @@ The need: `@json curl …` and Xonsh's other output-format decorators (a user as
 **Done:** tables with a row per converter on both types, failure, not captured, a custom one, each refused name, a `break` out of `j.jsonl()` ending the job; `docs/python_api.g.md` regenerated.
 **Files:** `runtime/types.py` (or a module of its own), `xoxo/__init__.py`, tests.
 
-### [ ] T88.2 Docs and hints
+### [x] T88.2 Docs and hints
 
 **Do:**
 - The reference (Conversions) and the tour show the methods; adding `lxml` with `@converter` in `rc.xo` is the example of a custom one, also commented in `data/rc.xo`.

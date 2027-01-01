@@ -17,7 +17,7 @@ xoxo runs on Xonsh's runtime: the environment, aliases, `cd`, `source-bash`, job
 - `cmd e> err.txt`
   - xoxo: `cmd 2> err.txt` (redirections are bash's)
 - `@json cmd`
-  - xoxo: `cmd |> json.loads`, after `import json` (there are no decorator aliases)
+  - xoxo: `![cmd |-o].json()`, and so for `.lines()`, `.paths()`, etc. (there are no decorator aliases)
 
 ## What is new to use
 
