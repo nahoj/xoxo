@@ -419,6 +419,23 @@ class ThreadProcs:
 THREAD_PROCS = ThreadProcs()
 
 
+# Whether a ^Z came, for the active ``_ctrl_z`` block. Each block resets it: what was
+# recorded outside one means nothing to it.
+_ctrl_z_came = False
+
+
+def _record_ctrl_z(*_: object) -> None:
+    """The SIGTSTP handler of ``_ctrl_z``. It raises nothing: an exception would come
+    anywhere at a second ^Z.
+
+    A thread that sees a job's command stopped by SIGTSTP calls it too, before it
+    continues the command: the terminal sent xoxo the same signal, which Linux discards
+    at a SIGCONT if it is still pending. So a `kill -TSTP` of such a command also makes
+    a waiting `fg` leave."""
+    global _ctrl_z_came
+    _ctrl_z_came = True
+
+
 @contextlib.contextmanager
 def _ctrl_z() -> Iterator[Callable[[], bool]]:
     """In the interactive shell, records a ^Z during the block. Gives what says whether
@@ -429,13 +446,8 @@ def _ctrl_z() -> Iterator[Callable[[], bool]]:
         yield lambda: False
         return
 
-    pressed = False
-
-    # not an exception: a second ^Z would raise it anywhere
-    def suspend(signum: int, frame: object) -> None:
-        nonlocal pressed
-        pressed = True
-
+    global _ctrl_z_came
+    _ctrl_z_came = False
     found: list[Any] = []  # the character before the first change
 
     def enable() -> None:
@@ -449,9 +461,9 @@ def _ctrl_z() -> Iterator[Callable[[], bool]]:
 
     def check() -> bool:
         enable()
-        return pressed
+        return _ctrl_z_came
 
-    old = signal.signal(signal.SIGTSTP, suspend)
+    old = signal.signal(signal.SIGTSTP, _record_ctrl_z)
     try:
         enable()
         yield check
@@ -524,6 +536,7 @@ def _install_job_waitpid(in_stage: Callable[[], bool]) -> None:
             popen = getattr(proc, "proc", proc)
             if not (stopped and (getattr(popen, "xoxo_job", False) or in_job_thread())):
                 return info
+            _record_ctrl_z()  # first: see there
             os.killpg(os.getpgrp(), signal.SIGCONT)
             proc.suspended = False
             proc.signal = None

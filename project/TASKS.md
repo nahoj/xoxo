@@ -30,7 +30,7 @@ M73, T74, T75, M76, M77, T78 to T87, M88, T89 and M90 are done and reviewed; the
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
 
-## [ ] T92 A ^Z under `fg` of a thread job is not lost
+## [x] T92 A ^Z under `fg` of a thread job is not lost
 
 The need: CI on 3.14 failed `tests/e2e/test_pty.py::test_ctrl_z_under_fg_of_a_thread_job_leaves_it_running[sh]`: `fg` did not hear ^Z and waited for the job's end (PO, 2027-01-01). A user's ^Z can be lost the same way: a bug, not only a flaky row.
 

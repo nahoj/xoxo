@@ -844,17 +844,22 @@ def _until_prompt_after(fd: int, text: bytes) -> bytes:
 
 
 @pytest.mark.parametrize(
-    ("command", "mark"),
+    ("command", "mark", "from_terminal"),
     [
-        pytest.param("{}", "741", id="program"),
+        pytest.param("{}", "741", True, id="program"),
         # xonsh waits for it in a thread of its own, and it has a child
-        pytest.param("sh -c '{}; true'", "742", id="sh"),
+        pytest.param("sh -c '{}; true'", "742", True, id="sh"),
+        # SIGTSTP to the command alone: what is left when the SIGCONT that continues
+        # it discards xoxo's own before its handler has run
+        pytest.param("{}", "747", False, id="only-the-command-stopped"),
     ],
 )
 def test_ctrl_z_under_fg_of_a_thread_job_leaves_it_running(
-    tmp_path: Path, command: str, mark: str
+    tmp_path: Path, command: str, mark: str, from_terminal: bool
 ) -> None:
     """The terminal stops the job's command too: it is continued, not taken as ended."""
+    import subprocess
+
     first, second = f"sleep 2.{mark}", f"sleep 3.{mark}"  # rows run at once
     job = f"( {first}; {command.format(second)}; echo fin @($?.returncode) ) &\r"
     with _shell(tmp_path, first, second) as (_, fd):
@@ -864,7 +869,10 @@ def test_ctrl_z_under_fg_of_a_thread_job_leaves_it_running(
         _until_shown(fd, b"( \xe2\x80\xa6 )")
         _until_running(fd, second)
         _read_for(fd, 0.5)  # `fg` waits
-        os.write(fd, b"\x1a")
+        if from_terminal:
+            os.write(fd, b"\x1a")
+        else:
+            subprocess.run(["pkill", "-TSTP", "-fx", second], check=True)
         _until_prompt_after(fd, b"[1]+ ( \xe2\x80\xa6 ) &")
         os.write(fd, b"echo status $?\r")
         _until_prompt_after(fd, b"status 148")
