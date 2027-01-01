@@ -6,13 +6,13 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M73, T74, T75, M76, M77, T78 to T87, M88, T89 and M90 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85), `git show 76042d6:project/TASKS.md` (T86, T87), `git show 2bf58e0:project/TASKS.md` (M88), `git show e7ef2c1:project/TASKS.md` (T89), `git show 90172bc:project/TASKS.md` (M90).
+M73, T74, T75, M76, M77, T78 to T87, M88, T89, M90 and T92 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85), `git show 76042d6:project/TASKS.md` (T86, T87), `git show 2bf58e0:project/TASKS.md` (M88), `git show e7ef2c1:project/TASKS.md` (T89), `git show 90172bc:project/TASKS.md` (M90), `git show 8b9624f:project/TASKS.md` (T92).
 
 ## Conventions for implementers
 
 - **Commands** (from the repo root; `uv run tools/test.py` takes the same arguments as `uv run pytest` and runs it in the sandbox: prefer it, AGENTS.md):
   - `uv sync`: create or refresh `.venv`
-  - `uv run pytest -n auto`: tests in parallel with `pytest-xdist` (excludes `perf`; about 80 s instead of 137 s on 8 cores); `uv run pytest`: the same serially, for debugging a failure that may depend on the order or the load
+  - `uv run pytest -n auto`: tests in parallel with `pytest-xdist` (excludes `perf`; about 8 min on the PO's 8 cores, 2027-01-01); `uv run pytest`: the same serially, for debugging a failure that may depend on the order or the load
   - `uv run pytest -m perf`: latency budgets, always serial (`-n` with `-m perf` is refused by `tests/conftest.py`: other workers' load would make the budgets noise)
   - seeds 1–6: `uv run pytest -n auto --hypothesis-seed=N tests/syntax tests/completion tests/compiler` (the seed reaches every worker)
   - `uv run ruff check --fix && uv run ruff format`: lint and format
@@ -28,19 +28,6 @@ M73, T74, T75, M76, M77, T78 to T87, M88, T89 and M90 are done and reviewed; the
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
-
-
-## [x] T92 A ^Z under `fg` of a thread job is not lost
-
-The need: CI on 3.14 failed `tests/e2e/test_pty.py::test_ctrl_z_under_fg_of_a_thread_job_leaves_it_running[sh]`: `fg` did not hear ^Z and waited for the job's end (PO, 2027-01-01). A user's ^Z can be lost the same way: a bug, not only a flaky row.
-
-Cause: the terminal's SIGTSTP stops the job's command and is also sent to xoxo. The job's thread sees the stopped command and sends `killpg(SIGCONT)` (`_install_job_waitpid`, `runtime/xonsh_jobtable.py`). If xoxo's handler (`_ctrl_z`) has not run by then, Linux discards the pending SIGTSTP, handler or not (checked 2027-01-01).
-
-**Do:** a thread that sees a job's command stopped by SIGTSTP tells the active `_ctrl_z()` block, before it sends SIGCONT, and the block takes it as a ^Z, as if its handler had run. Only an active block: a stop seen outside `fg` means nothing to a later one. Accepted: a `kill -TSTP` of a job's command by another program also makes a waiting `fg` leave. In `backlog/agent-proposed.md`, "^C and ^Z under `fg` of a thread job": the ^Z half goes; add, as not verified, that the same SIGCONT may drop a ^Z meant for a foreground command or a capture while a thread job runs.
-
-**Done:**
-- A row that does not rely on load: under `fg`, SIGTSTP (`os.kill`) to the job's command only, instead of the terminal's ^Z (what a discarded SIGTSTP leaves); then as the existing row (status 148, `Running`, `fg`, `fin 0`). The command is a plain program, not `sh -c`: xoxo would wait for the `sh` only. Without the fix it fails (reproduced 2027-01-01).
-- The `test_ctrl_z_under_fg_…` rows and `…_caught_a_ctrl_c_…` looped under load (Conventions, "Flaky tests"); `test_ctrl_z_of_other_code_does_not_stop_a_thread_job` passes.
 
 
 ## [ ] T91 `$(…)` and `<(L)` run in a thread
