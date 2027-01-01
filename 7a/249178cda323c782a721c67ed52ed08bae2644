@@ -1,0 +1,27 @@
+docs/language/differences_from_xonsh.g.html
+  s_f20a1c2e7f2faa::t_f8c14fe4dc59ca 92
+docs/language/differences_from_xonsh.g.md
+  s_f20a1c2e7f2faa::t_0208c90e4b273c 179
+docs/language/differences_from_xonsh.toml
+  s_f20a1c2e7f2faa::t_fcb877f67919ac 921
+docs/language/reference.md
+  s_f20a1c2e7f2faa::t_4d91be024f8251 714
+project/TASKS.md
+  s_f20a1c2e7f2faa::t_fe736b63971c41 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a249178cda323c782a721c67ed52ed08bae2644",
+  "prompts": {},
+  "sessions": {
+    "s_f20a1c2e7f2faa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39e12337-178e-4ed5-b198-54e6c8a5836e",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
