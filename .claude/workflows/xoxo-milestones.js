@@ -3,9 +3,9 @@ export const meta = {
   description: 'xoxo: take a list of tasks (a milestone, a few loose tasks, or a request in words) to done: plan if needed, implement in Sonnet sessions, review with Opus, fix, check, close',
   whenToUse: 'Unattended xoxo runs on project/TASKS.md; resumes from TASKS.md, STATUS.md and git. To change the plan of a running run, write to project/INBOX.md',
   phases: [
-    { title: 'Intake', detail: 'Opus folds project/INBOX.md into the plan, when the manager wrote there', model: 'opus' },
+    { title: 'Intake', detail: 'Opus folds project/INBOX.md into the plan, when the manager wrote there', model: 'sonnet' }, // was Opus
     { title: 'Plan', detail: 'Sonnet reads TASKS/STATUS/git: what comes next', model: 'sonnet' },
-    { title: 'Design', detail: 'Opus designs what the goal needs, then writes its tasks', model: 'opus' },
+    { title: 'Design', detail: 'Opus designs what the goal needs, then writes its tasks', model: 'sonnet' }, // was Opus
     { title: 'Implement', detail: 'Sonnet, 1-4 tasks per session, one commit per task', model: 'sonnet' },
     { title: 'Arbitrate', detail: 'Opus settles a gap an implementer reports', model: 'opus' },
     { title: 'Review', detail: 'Opus reviews a unit; fixes written in TASKS.md', model: 'opus' },
@@ -272,7 +272,7 @@ design), reason (one line), inbox (true if \`python3 ${REPO}/tools/inbox.py chec
 function intakePrompt() {
   return `The manager of this xoxo run left notes in project/INBOX.md: the PO's feedback and
 instructions, to fold into the plan. You plan; you don't implement.
-${OPUS_COMMON}${goalText()}
+${SONNET_COMMON}${goalText()}
 1. \`python3 tools/inbox.py take\` prints the open notes, each under its id (it may first
    wait a minute or two for the manager to pause). Never edit, move or delete INBOX.md
    yourself: the manager may be writing in it. No note printed: nothing to do.
@@ -292,7 +292,7 @@ Output: commit, tasks, goal, stop, summary.`
 function designPrompt(what) {
   return `You are the designer of an xoxo change: find what should be built, then write the tasks
 that build it. No code.
-${OPUS_COMMON}${goalText()}
+${SONNET_COMMON}${goalText()}
 What to design: ${what}
 Read project/TASKS.md (format and depth: Concern, Do, Done, Files; the conventions),
 project/STATUS.md, project/INTENT.md, the docs and decisions the work touches (search
@@ -486,7 +486,7 @@ async function hygiene(after) {
 async function intake() {
   inbox = false
   const r = await agent(intakePrompt(), {
-    label: 'intake', phase: 'Intake', schema: INTAKE_SCHEMA, model: 'opus', agentType: GP,
+    label: 'intake', phase: 'Intake', schema: INTAKE_SCHEMA, model: 'sonnet', agentType: GP,
   })
   if (!r) return stop('agent unavailable (intake): its notes are still open in project/INBOX.md')
   history.push({ step: 'intake', what: r.tasks.join(', '), result: r.commit })
@@ -578,7 +578,7 @@ for (let round = 0; round < 80; round++) {
 
   if (plan.state === 'design') {
     const d = await agent(designPrompt(plan.design || plan.reason), {
-      label: `design ${unit}`, phase: 'Design', schema: DESIGN_SCHEMA, model: 'opus', agentType: GP,
+      label: `design ${unit}`, phase: 'Design', schema: DESIGN_SCHEMA, model: 'sonnet', agentType: GP,
     })
     if (!d) return stop('agent unavailable (design)')
     history.push({ step: 'design', what: d.tasks.join(', '), result: d.commit })
