@@ -110,6 +110,7 @@ class Result:
     """The exit status of every command of the pipeline."""
     _stdout: bytes | None  # not `_out`: Python would suggest it for `.out` (an error)
     _stderr: bytes | None
+    _streamed: bool  # stdout was given as it came (`Job.lines()`), and is not kept
     cmd: str
     """The pipeline as messages show it."""
     argv: tuple[str, ...]
@@ -124,6 +125,8 @@ class Result:
         err: str | bytes | None = None,
         cmd: str = "",
         argv: tuple[str, ...] = (),
+        *,
+        streamed: bool = False,
     ) -> None:
         for name, value in (
             ("returncode", returncode),
@@ -132,12 +135,18 @@ class Result:
             ("_stderr", _bytes(err)),
             ("cmd", cmd),
             ("argv", argv),
+            ("_streamed", streamed),
         ):
             object.__setattr__(self, name, value)
 
     @property
     def raw_out(self) -> bytes:
-        """The captured stdout as bytes; an error when it was not captured."""
+        """The captured stdout as bytes; an error when it was not captured, or was
+        streamed."""
+        if self._streamed:
+            raise NotCapturedError(
+                "stdout was streamed (`.lines()`, `.chunks()`, …): it is not kept"
+            )
         if self._stdout is None:
             raise NotCapturedError("stdout was not captured: write `![… |-o]`")
         return self._stdout
@@ -186,6 +195,7 @@ class Result:
             self._stderr,
             self.cmd,
             self.argv,
+            streamed=self._streamed,
         )
 
     def parse(self, parser: str | None = None) -> object:
@@ -335,25 +345,30 @@ class Job:
         self.pid = pid
         self._finish = finish
         self._is_done = is_done
-        self._stream = stream  # the stdout capture read while it grows; None: none
+        self._stream = stream  # stdout as it comes; None: not captured
         self._stop = stop  # ends the job's processes (SIGTERM)
         self._claimed = False
         self._result: Result | None = None
 
     def wait(self) -> Result:
-        """Wait for the job and return its ``Result``; calling it again is harmless."""
+        """Read the job's captured streams to their end, wait for it and return its
+        ``Result``; calling it again is harmless. Until then, or ``lines`` and the
+        like, nothing reads them, and a job that fills a pipe is blocked."""
         if self._result is None:
             self._result = self._finish()
         return self._result
 
     def chunks(self) -> Generator[bytes]:
-        """The job's stdout in bytes, as it arrives; then waits for the job and raises
-        ``CommandError`` if it failed, as `$(…)` does. Closed early, it ends the job's
-        processes and waits for them, raising nothing. One reader per job."""
+        """The job's stdout in bytes, as it arrives, none of it kept; then waits for
+        the job and raises ``CommandError`` if it failed, as `$(…)` does. Closed early,
+        it ends the job's processes and waits for them, raising nothing. One reader
+        per job."""
         if self._stream is None:
             raise NotCapturedError("stdout was not captured: drop `-O`")
-        if self._claimed or self._result is not None:
-            raise RuntimeError("the job's output was read already: use `.wait().out`")
+        if self._claimed:
+            raise RuntimeError("the job's output is streamed already: one reader")
+        if self._result is not None:
+            raise RuntimeError("the job was waited for: use `.wait().out`")
         self._claimed = True
         return self._read(self._stream())
 

@@ -1249,14 +1249,12 @@ def test_the_pid_of_a_job_is_its_last_process() -> None:
 
 
 def test_the_streams_of_a_job_are_read_by_wait() -> None:
-    backend, session = make((0,), stdout=[b"hi\n"], stderr=[b"w\n"])
+    _, session = make((0,), stdout=[b"hi\n"], stderr=[b"w\n"])
     o = session.ops
     job = o.start([o.cmd(["x"])], capture="both")
-    files = temp_files(backend)
-    assert files and all(f.exists() for f in files)  # they exist until wait
     result = job.wait()
     assert (result.out, result.err) == ("hi\n", "w\n")
-    assert not any(f.exists() for f in files)
+    assert session.temp._path is None  # pipes, not files
 
 
 def test_a_job_without_capture_has_no_streams() -> None:

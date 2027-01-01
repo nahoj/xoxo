@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from xoxo.runtime.backend import Backend
+from xoxo.runtime.job_pipes import OpenJobPipes
 from xoxo.runtime.jobs import BackgroundJobs
 from xoxo.runtime.last_result import LastResult
 from xoxo.runtime.ops import Ops
@@ -56,6 +57,7 @@ class Session:
         # where `$[…]` writes. None: it writes where `![…]` does.
         self.own_streams: tuple[int, int] | None = None
         self.background = BackgroundJobs()
+        self.job_pipes = OpenJobPipes()  # those of `!(…)` jobs
         self.options: Options = DefaultOptions()
         self.ops = Ops(self)
 
@@ -68,8 +70,14 @@ class Session:
     def last_result(self, result: Result) -> None:
         self._last_result.set(result)
 
+    def leave(self) -> None:
+        """The shell is about to leave: what would keep it from it is closed. Before
+        Python waits for the threads, which comes before its exit hooks."""
+        self.job_pipes.leave()
+
     def close(self) -> None:
         """Remove what the session left on disk, and close its own streams."""
+        self.leave()
         self.temp.cleanup()
         if self.own_streams is not None:
             for fd in self.own_streams:

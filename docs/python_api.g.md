@@ -36,7 +36,7 @@ The last command's words, aliases resolved: what `parse` reads.
 
 ### `raw_out`: `bytes`
 
-The captured stdout as bytes; an error when it was not captured.
+The captured stdout as bytes; an error when it was not captured, or was streamed.
 
 ### `raw_err`: `bytes`
 
@@ -124,11 +124,11 @@ Whether the job has ended; reading it does not wait.
 
 ### `wait()` → `Result`
 
-Wait for the job and return its `Result`; calling it again is harmless.
+Read the job's captured streams to their end, wait for it and return its `Result`; calling it again is harmless. Until then, or `lines` and the like, nothing reads them, and a job that fills a pipe is blocked.
 
 ### `chunks()` → `Generator[bytes]`
 
-The job's stdout in bytes, as it arrives; then waits for the job and raises `CommandError` if it failed, as `$(…)` does. Closed early, it ends the job's processes and waits for them, raising nothing. One reader per job.
+The job's stdout in bytes, as it arrives, none of it kept; then waits for the job and raises `CommandError` if it failed, as `$(…)` does. Closed early, it ends the job's processes and waits for them, raising nothing. One reader per job.
 
 ### `lines()` → `Iterator[str]`
 

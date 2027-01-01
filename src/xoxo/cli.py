@@ -150,4 +150,7 @@ def _repl(options: argparse.Namespace) -> int:
             run_rc(session)
     except SystemExit as exit_:  # `exit N` in rc.xo
         return report_exit(exit_)
-    return Repl(session).run()
+    try:
+        return Repl(session).run()
+    finally:
+        session.leave()

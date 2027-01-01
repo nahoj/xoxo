@@ -4,8 +4,9 @@ Each function here defines one form that the lowering emits (the golden cases in
 ``tests/cases/`` show which form each construct becomes), in terms of the helpers
 below it: ``destination`` (file descriptors swapped for the extent of a ``with``,
 decision 3), ``subshell`` (the state a command can change, restored afterwards),
-``CapturePipes`` and ``TempFiles``. ``pipeline`` holds the plumbing: how a pipeline is
-wired to them, how aliases are resolved, how a missing command is reported.
+``CapturePipes``, ``JobPipes`` and ``TempFiles``. ``pipeline`` holds the plumbing: how
+a pipeline is wired to them, how aliases are resolved, how a missing command is
+reported.
 """
 
 import contextlib
@@ -20,6 +21,7 @@ from typing import TYPE_CHECKING, Literal
 
 from xoxo.runtime.aliases import RUNNING, THREADED, FunctionAlias, Group, Unaliased
 from xoxo.runtime.convert import report_exit, strip_text, to_stdin_bytes
+from xoxo.runtime.job_pipes import JobPipes
 from xoxo.runtime.pipeline import (
     NO_STDIN,
     Plan,
@@ -34,7 +36,6 @@ from xoxo.runtime.streams import (
     TempFiles,
     destination,
     flush_std,
-    follow,
     job_streams,
 )
 from xoxo.runtime.subshell import subshell as _subshell
@@ -182,11 +183,13 @@ def start(
     ``announce`` (`p &`): on an interactive session print `[N] PID` and record the
     job, so that the shell says before a later prompt that it ended.
 
-    What ``run`` does up to the start; the job's ``wait`` does the rest: it reads and
-    deletes the temp files, builds the ``Result`` and sets ``$?``, once. The job keeps
+    What ``run`` does up to the start; the job's ``wait`` does the rest: it reads the
+    job's pipes, builds the ``Result`` and sets ``$?``, once. Nothing reads them
+    before that, or before the job's stdout is streamed (``job_pipes``). The job keeps
     the destination it started with: the descriptors are inherited here, by a process
     for good; a job that is a thread is given copies (``streams.job_streams``). The
-    files of the commands' `<(L)` words go when the job is waited for.
+    temp files, those of the commands' `<(L)` words too, go when the job is waited
+    for.
     """
     temps = [t for c in cmds for t in c.temps]
     try:
@@ -198,14 +201,15 @@ def start(
         raise
     # A thread follows the shell's descriptors: it is given its own, unless it starts
     # in a function alias's thread, which has its own already (``Plan``).
-    threaded = THREADED.get() is None and any(
-        _is_thread(session, c) for c in resolved[0]
-    )
+    in_threads = any(_is_thread(session, c) for c in resolved[0])
+    threaded = THREADED.get() is None and in_threads
+    pipes = JobPipes(threaded=in_threads)
     with job_streams() if threaded else contextlib.nullcontext() as fds:
         try:
-            plan = Plan(session, *resolved, capture, fds=fds)
+            plan = Plan(session, *resolved, capture, fds=fds, sink=pipes.new)
         except BaseException:
             TempFiles(session.temp, temps).discard()
+            pipes.close()
             raise
         plan.files.adopt(temps)
         try:
@@ -218,10 +222,13 @@ def start(
             status = session.backend.take_exit()
         except BaseException:
             plan.files.discard()
+            pipes.close()
             raise
     if status is not None:  # `command exit &`: not a stage, nothing to wait for
         plan.files.discard()
+        pipes.close()
         raise SystemExit(status)
+    pipes.started()
     if announce and session.interactive and proc.job_number is not None:
         number = f"[{proc.job_number}]"
         if proc.pids:  # a thread has none
@@ -231,8 +238,13 @@ def start(
         session.background.add(proc.job_number, proc, plan.job_line)
 
     def finish() -> Result:
+        if proc.lazy:
+            statuses = pipes.drain_during(proc.wait)
+        else:
+            pipes.drain()
+            statuses = proc.wait()
         with plan.files:
-            result = plan.result(proc.wait())
+            result = plan.result(statuses)
         session.last_result = result
         return result
 
@@ -242,12 +254,16 @@ def start(
         for pid in pids:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGTERM)
+        pipes.abandon(lambda: proc.done)
 
     pid = proc.pids[-1] if proc.pids else None
     stream = None
     if plan.out is not None:
-        stream = partial(follow, plan.out.path, lambda: proc.done)
-    return Job(plan.display, finish, lambda: proc.done, pid, stream, stop)
+        stream = partial(pipes.stream, plan.out)
+    job = Job(plan.display, finish, lambda: proc.done, pid, stream, stop)
+    pipes.owned_by(job)
+    session.job_pipes.add(pipes)
+    return job
 
 
 def feed(

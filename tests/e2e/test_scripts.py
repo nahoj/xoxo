@@ -876,6 +876,38 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
 _STARTUP_ATTEMPTS = 20
 
 
+@pytest.mark.parametrize(
+    "job",
+    [
+        pytest.param("j = !(yes {})", id="a program"),
+        pytest.param(
+            "def f(args):\n    while True: print('y')\naliases['f'] = f\nj = !(f)",
+            id="a function alias",
+        ),
+        pytest.param(
+            "def f(args): $ yes {}\naliases['f'] = f\nj = !(f)",
+            id="a program of a function alias",
+        ),
+        pytest.param("j = !(yes {} | cat)", id="a pipeline"),
+    ],
+)
+@pytest.mark.parametrize("leave", ["", "@ raise SystemExit"], ids=["end", "exit"])
+def test_leaving_with_an_unread_job_does_not_hang(
+    xoxo,  # type: ignore[no-untyped-def]
+    tmp_path: Path,
+    job: str,
+    leave: str,
+) -> None:
+    marker = f"unread {tmp_path}"  # rows run at once
+    done = xoxo("-c", f"{job.format(repr(marker))}\n@ import time; time.sleep(0.3)\n"
+                f"echo left\n{leave}")  # fmt: skip
+    assert (done.stdout, done.returncode) == ("left\n", 0), done.stderr
+    deadline = time.monotonic() + 10
+    while not subprocess.run(["pgrep", "-fx", f"yes {marker}"]).returncode:
+        assert time.monotonic() < deadline, "the program still runs"
+        time.sleep(0.05)
+
+
 def test_ctrl_c_during_the_wait_of_a_capture_kills_the_script(tmp_path: Path) -> None:
     """The command has ended; the background one of its `sh`, which ignores ^C, holds
     the capture's pipe."""

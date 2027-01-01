@@ -8,12 +8,15 @@ A string is compiled as xoxo U when it is set; xoxo resolves text aliases itself
 (``runtime.aliases.resolve``), so xonsh never sees one in a command it starts.
 """
 
+import contextlib
 import fcntl
 import functools
 import io
 import os
 import re
+import select
 import shlex
+import signal
 import stat
 import sys
 import threading
@@ -49,6 +52,7 @@ __all__ = [
     "ForeignWords",
     "XoxoAliases",
     "install_alias_errors",
+    "install_job_broken_pipe",
     "keep_foreign_texts",
     "stages",
     "take_thread_exit",
@@ -98,6 +102,8 @@ def stages(staged: bool) -> Iterator[None]:
 
 # Status of a stage that ^C ended, as of a command (128 + SIGINT).
 _INTERRUPTED = 130
+# The same of a job's thread that wrote to a pipe nothing reads (128 + SIGPIPE).
+_BROKEN_PIPE = 128 + signal.SIGPIPE
 
 CompileHook = Callable[[str, str], TextAlias]
 ReportHook = Callable[[BaseException, TextIO], None]
@@ -340,12 +346,22 @@ def _point(fd: int, n: int) -> Callable[[], None]:
     return undo
 
 
+def _unread(*streams: Any) -> bool:
+    """Whether one of ``streams`` is a pipe that nothing reads any more."""
+    ready = select.poll()
+    for stream in streams:
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            ready.register(stream.fileno(), select.POLLOUT)
+    return any(events & select.POLLERR for _, events in ready.poll(0))
+
+
 class _Guarded(FuncAlias):  # type: ignore[misc]
     """A user's function alias, or a subshell or group stage, as xonsh's thread runs
     it: in a subshell of its own (``fork``). An exception is reported on the stage's
     stderr in xoxo's words (``report``), not by xonsh's `Exception in thread {…}` line,
     and is the status 1 (a ``CommandError``'s own status). ^C ends it silently with
-    status 130 (``ThreadProcs``)."""
+    status 130 (``ThreadProcs``), and so does, with 141, a ``BrokenPipeError`` of a
+    job whose output nothing reads."""
 
     def __init__(
         self, alias: FuncAlias, report: "ReportHook | None", fork: ForkHook
@@ -425,9 +441,16 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
                 except SystemExit as leaving:  # xonsh's proxy would print nothing
                     return report_exit(leaving, stderr)
                 except Exception as exc:
+                    if (
+                        isinstance(exc, BrokenPipeError)
+                        and THREAD_PROCS.in_job()
+                        and _unread(stdout, stderr)
+                    ):
+                        return _BROKEN_PIPE
                     if self._report is None:
                         raise
-                    self._report(exc, stderr or sys.stderr)
+                    with contextlib.suppress(BrokenPipeError):  # nothing reads it
+                        self._report(exc, stderr or sys.stderr)
                     if isinstance(exc, CommandError):
                         return exc.exit_status
                     return 1
@@ -693,6 +716,32 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         if isinstance(other, Aliases):
             result._docs.update(other._docs)
         return result
+
+
+def install_job_broken_pipe() -> None:
+    """xonsh's ``sys.stdout`` and ``sys.stderr`` of a thread swallow a failed write. In
+    a job's thread a broken pipe raises: a function that prints without end would go
+    on once the job's pipes are closed (once per process)."""
+    original = proxies.FileThreadDispatcher.write
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    @functools.wraps(original)
+    def write(dispatcher: Any, text: Any) -> Any:
+        if not THREAD_PROCS.in_job():
+            return original(dispatcher, text)
+        handle = dispatcher.handle
+        try:
+            written = handle.write(text)
+            handle.flush()
+        except BrokenPipeError:
+            raise
+        except OSError:
+            return None
+        return written
+
+    write.xoxo_wrapped = True  # type: ignore[attr-defined]
+    proxies.FileThreadDispatcher.write = write
 
 
 _EXCEPTION_IN = re.compile(r"Exception in (?:thread )?")

@@ -178,6 +178,17 @@ status = "built"
 
 [[row]]
 domain = "running"
+topic = "output of `!(cmd)` that nothing has asked for"
+xonsh = "read into memory as it is written: the command never blocks"
+xoxo = "left in the pipes until `.wait()`, `.lines()` or `.chunks()`: the job blocks once one is full, as a bash coproc"
+notes = "`.lines()` and `.chunks()` keep nothing, so `.out` is then an error and a long stream takes constant memory."
+reasons = ["bash/zsh compatibility", "robustness"]
+decisions = [2]
+status = "built"
+unlearn = true
+
+[[row]]
+domain = "running"
 topic = "run, capture stdout and stderr into an object"
 xonsh = "`!(cmd)`"
 xoxo = "`![cmd |-oe]` (`-o` stdout only, `-e` stderr only); `!(cmd)` captures both"

@@ -194,18 +194,17 @@ class Plan:
         capture: Literal["", "out", "err", "both"],
         stdin: object = NO_STDIN,
         fds: Mapping[int, int] | None = None,
-        sink: Callable[[], Sink] | None = None,
+        *,
+        sink: Callable[[], Sink],
     ) -> None:
         """``fds``: descriptors that stand for 0, 1 and 2 in the commands, a job's
         own (``semantics.start``); by default those of the thread's function
-        alias. ``sink`` makes where a captured stream goes, by default a temp file
-        of the plan's."""
+        alias. ``sink`` makes where a captured stream goes, stdout's first."""
         if not cmds or len(joins) != len(cmds) - 1:
             raise ValueError("a pipeline needs one join between each pair of commands")
         feed = None if stdin is NO_STDIN else to_stdin_bytes(stdin)
         self.files = TempFiles(session.temp)
         try:
-            sink = sink or self.files.capture
             self.out = sink() if capture in ("out", "both") else None
             self.err = sink() if capture in ("err", "both") else None
             stdin_file = None if feed is None else self.files.new(feed)
@@ -236,13 +235,15 @@ class Plan:
         returncode = statuses[-1]
         if self._pipefail:  # the last command that failed, 0 when none did
             returncode = next((s for s in reversed(statuses) if s), 0)
+        out = None if self.out is None else self.out.data()
         return Result(
             returncode,
             statuses,
-            None if self.out is None else self.out.data(),
+            out,
             None if self.err is None else self.err.data(),
             self.display,
             self.wired[-1].argv,
+            streamed=self.out is not None and out is None,
         )
 
 

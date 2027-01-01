@@ -46,6 +46,7 @@ from xoxo.runtime.xonsh_aliases import (
     STAGE_PREFIX,
     XoxoAliases,
     install_alias_errors,
+    install_job_broken_pipe,
     keep_foreign_texts,
     stages,
     take_thread_exit,
@@ -70,6 +71,7 @@ from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     THREAD_PROCS,
     add_thread_job,
+    close_redirects,
     close_started_redirects,
     ctrl_c_left_the_line_open,
     install_silent_job_print,
@@ -78,6 +80,7 @@ from xoxo.runtime.xonsh_jobtable import (
     job_mark,
     job_number,
     job_state,
+    lazy_specs,
     name_job,
     restore_sigint,
     status,
@@ -158,6 +161,7 @@ class XonshProc:
         self.not_found: int | None = None
         self.not_found_name: str | None = None
         self.stopped = False
+        self.lazy = bool(lazy_specs(pipeline))
         # Callable aliases run inside xonsh: a thread has no pid, an unthreadable one
         # gives the shell's own, which is not the job's (`kill` would kill the shell).
         shell = os.getpid()
@@ -185,6 +189,8 @@ class XonshProc:
         if self._drain is not None:
             self._drain.join()
         self._pipeline.end()
+        for spec in lazy_specs(self._pipeline):
+            close_redirects(spec)  # it has run now
         if self._pipeline.proc is None:
             # xonsh started nothing (a command was not found): it aborts the whole
             # pipeline, so every command reports the same status.
@@ -208,6 +214,7 @@ class _ExitedProc:
     job_number: int | None = None
     done = True
     stopped = False
+    lazy = False
 
     def __init__(
         self,
@@ -315,6 +322,7 @@ class XonshBackend:
         XSH.env["XONSH_INTERACTIVE"] = False
         install_silent_job_print()
         install_alias_errors()
+        install_job_broken_pipe()
         install_thread_procs(lambda: THREADED.get() is not None)
         _install_kernel_shebang()
         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table

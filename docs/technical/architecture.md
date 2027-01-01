@@ -34,7 +34,7 @@ source text ──▶ scanner ──────────▶ tokens + frame s
                                                                           │
                      generated code calls  __xoxo__.run / capture / …  (Ops)
                                                                           │
-                     word expansion, pipes and temp files, fd swaps   ▼
+                     word expansion, pipes, temp files, fd swaps      ▼
                                     Backend.start(commands) ──▶ Xonsh run_subproc
 ```
 
@@ -72,7 +72,7 @@ One process. The main thread executes (the REPL loop calls `exec`). Other thread
 - **The warm-up thread** (`repl.completer.LazyCompleter.start`, from the first prompt's `pre_run`): one daemon thread that imports the engine and warms the commands index, `carapace --list`, the module list and jedi. A step that fails is skipped silently (an exception in a thread would print over the prompt); the first Tab that needs it does it again.
 - **The jedi worker** (`completion.providers.jedi`): one daemon thread with a queue (not a `ThreadPoolExecutor`, whose threads the interpreter joins at exit: ^D during the warm-up would wait for it). The caller waits up to `config.completion_timeout`; a late answer is kept for the next Tab on the same text; jedi cannot be cancelled. The language server's queries (hover, …) run on it too, through `submit`.
 - **Xonsh's threads**: reader threads and `ProcProxyThread` for callable aliases, and a daemon drain thread that `XonshBackend.start` runs for a background pipeline whose last command is a callable alias.
-- **Capture readers** (`streams.CapturePipe`): one daemon thread per pipe of a capture that waits. It needs the GIL: a C extension that holds it while writing more than a pipe holds would hang the capture.
+- **Capture readers** (`streams.CapturePipe`): one daemon thread per pipe of a capture that waits. It needs the GIL: a C extension that holds it while writing more than a pipe holds would hang the capture. A job's pipes have no thread: the one that waits for the job or streams it reads them (`job_pipes`), but for an `@unthreadable` function, which runs in `.wait()` while another thread reads.
 - **The language server**: pygls's asyncio loop on the main thread (sync, scan, scanner diagnostics, semantic tokens); the compile check, a pull of diagnostics, completion, symbols and the jedi queries run in pygls's thread pool, one completion at a time (a lock). The compile check also builds the document's file shadow, from its own parse.
 - **Stages and jobs that run Python code** (a subshell, a group or a function alias, in a pipeline or with `&`) run in Xonsh's `ProcProxyThread`, each in its own subshell, taken on the thread that builds the pipeline (`subshell.Fork`). `$?` and the directory stack are the thread's own too. On Linux the thread's cwd and umask are its own, and those of the threads and processes it starts (`unshare(CLONE_FS)`). A job of threads only has no pid; xoxo adds it to Xonsh's table (`xonsh_jobtable.add_thread_job`). Any other `p &` is processes.
 
@@ -97,7 +97,9 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 **A capture ends at end of file**, so no copy of its write end may outlive the command that was given it. Xonsh closes its files for `/dev/fd/N` redirections when a pipeline ends, for a job at its `wait`: `xonsh_jobtable.close_redirects` closes them sooner.
 
-**Temp files** (stdin values, `<(L)`, a job's captures) live in one private directory per session (`streams.TempDir`, created on first use, removed by `Session.close`, which `start_session` registers with `atexit` and the signal handlers call). A pipeline's files are made inside `run`/`start`, never while words are expanded, so an expansion error in a later word leaves nothing and a nested `$(…)` that runs during expansion cannot remove the outer pipeline's files. Each pipeline removes its own when it ends. `kill -9` leaves the directory.
+**A job that nothing reads is blocked**, until the shell leaves. A `Job`'s pipes stay open when it is discarded (`job_pipes.OpenJobPipes`). Leaving closes those of jobs in threads before Python joins its threads (`Session.leave`: an `atexit` hook runs after), and a job's thread then gets `BrokenPipeError`, which Xonsh's `sys.stdout` of a thread swallows unpatched.
+
+**Temp files** (stdin values, `<(L)`) live in one private directory per session (`streams.TempDir`, created on first use, removed by `Session.close`, which `start_session` registers with `atexit` and the signal handlers call). A pipeline's files are made inside `run`/`start`, never while words are expanded, so an expansion error in a later word leaves nothing and a nested `$(…)` that runs during expansion cannot remove the outer pipeline's files. Each pipeline removes its own when it ends. `kill -9` leaves the directory.
 
 **Words are expanded before any command starts**: Python evaluates `cmd`, `word` and `redir` left to right before `run` is called (review G12). The "exactly one string" checks live in `Ops.redir` and `Ops.cmd`.
 

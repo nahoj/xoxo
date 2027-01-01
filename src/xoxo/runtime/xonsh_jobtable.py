@@ -25,7 +25,7 @@ from xonsh.built_ins import XSH
 from xonsh.procs import jobs as xonsh_jobs
 from xonsh.procs import posix as xonsh_posix
 from xonsh.procs.pipelines import CommandPipeline
-from xonsh.procs.proxies import ProcProxyThread
+from xonsh.procs.proxies import ProcProxy, ProcProxyThread
 
 # Status of a stopped (^Z) command, as in bash.
 STOPPED = 128 + signal.SIGTSTP
@@ -96,10 +96,21 @@ def close_redirects(spec: Any) -> None:
 
 def close_started_redirects(pipeline: Any) -> None:
     """``close_redirects`` for the commands of a background pipeline that have started
-    and have copies of their own. A thread's are closed when it ends."""
+    and have copies of their own. A thread's are closed when it ends, a lazy one's
+    (``lazy_specs``) once it has been waited for."""
     for spec, proc in zip(pipeline.specs, pipeline.procs, strict=False):
-        if not isinstance(proc, ProcProxyThread):
+        if not isinstance(proc, ProcProxyThread | ProcProxy):
             close_redirects(spec)
+
+
+def lazy_specs(pipeline: Any) -> list[Any]:
+    """The specs of the commands that run only when the pipeline is waited for: an
+    ``@unthreadable`` function alias, run on the main thread by ``ProcProxy.wait``."""
+    return [
+        spec
+        for spec, proc in zip(pipeline.specs, pipeline.procs, strict=False)
+        if isinstance(proc, ProcProxy)
+    ]
 
 
 def status(code: int | None) -> int:

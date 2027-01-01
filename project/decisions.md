@@ -16,9 +16,9 @@ Why: no Xonsh parser on the path; two front ends on one execer are avoided.
 
 ## 2. Stream wiring
 
-A capture that waits (`$(…)`, `${ … }`, `![…]` with flags) is a pipe that a thread of xoxo's reads into memory; it ends at end of file. A job's captures (decision 204), stdin values and `<(L)` (197) are temp files. Xonsh is given paths for all of them (`/dev/fd/N` for a pipe), never its capture modes.
+A capture is a pipe, that ends at end of file. One that waits (`$(…)`, `${ … }`, `![…]` with flags) is read into memory as it is written, by a thread. A job's (`!(…)`) is read only by `.wait()`, `.lines()` or `.chunks()`: unread, the job blocks, as a bash coproc. Stdin values and `<(L)` (197) are temp files. Xonsh is given paths for all of them (`/dev/fd/N` for a pipe), never its capture modes.
 
-Options: temp files for the captures too (what a background command writes after is lost). Why: as other shells (the PO, 2027-01-01); paths avoid Xonsh's threadable/PTY guessing.
+Options: temp files for the captures too (what a background command writes after is lost, and the disk grows while a job streams, which is polled); for a job, reading it until a reader asks (it never blocks, but no other shell does that) or a timeout that kills it. Why: as other shells, with backpressure (the PO, 2027-01-01); paths avoid Xonsh's threadable/PTY guessing.
 
 ## 3. Current destination
 
@@ -270,9 +270,9 @@ Options: refuse (the first version); a child xoxo process (loses the session's P
 
 ## 204. Bytes, streaming and structured output
 
-`Result.raw_out` and `.raw_err` are the captured bytes (Xonsh's names). `Job.lines()` and `.chunks()` read a job's capture file while it runs; at the end they wait and raise as `$(…)` does; closed early, they terminate the job, as a closed pipe would. `Result.parse(parser=None)` is jc's parse of `.out`, by the parser named or by jc's magic on the last command's argv; none is a `LookupError`; jc is optional.
+`Result.raw_out` and `.raw_err` are the captured bytes (Xonsh's names). `Job.lines()` and `.chunks()` give a job's stdout as it is written, and keep none of it: `.out` is then an error, and a long stream takes constant memory (stderr is kept). At the end they wait and raise as `$(…)` does; closed early, they terminate the job, as a closed pipe would. `Result.parse(parser=None)` is jc's parse of `.out`, by the parser named or by jc's magic on the last command's argv; none is a `LookupError`; jc is optional.
 
-Options: a `str` subclass for `$(…)` that knows its command (`.strip()` returns a plain `str`: lost at once); a capture flag (`$(L |-j)`: jc in the syntax); `None` for an unknown command (fails later, far from the cause); a pipe for streaming (a second wiring beside decision 2).
+Options: a `str` subclass for `$(…)` that knows its command (`.strip()` returns a plain `str`: lost at once); a capture flag (`$(L |-j)`: jc in the syntax); `None` for an unknown command (fails later, far from the cause).
 
 ## 205. No caching `execx` code
 

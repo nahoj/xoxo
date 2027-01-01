@@ -154,15 +154,21 @@ def test_the_repl_catches_sigint_between_start_session_and_the_rc(
 
     calls: list[tuple[str, object]] = []
 
-    def start_session(*, interactive: bool) -> str:
-        calls.append(("start_session", (interactive, signal.getsignal(signal.SIGINT))))
-        return "session"
+    class FakeSession:
+        def leave(self) -> None:
+            calls.append(("leave", self))
 
-    def run_rc(session: str) -> None:
+    fake = FakeSession()
+
+    def start_session(*, interactive: bool) -> FakeSession:
+        calls.append(("start_session", (interactive, signal.getsignal(signal.SIGINT))))
+        return fake
+
+    def run_rc(session: FakeSession) -> None:
         calls.append(("run_rc", (session, signal.getsignal(signal.SIGINT))))
 
     class FakeRepl:
-        def __init__(self, session: str) -> None:
+        def __init__(self, session: FakeSession) -> None:
             calls.append(("Repl", session))
 
         def run(self) -> int:
@@ -178,6 +184,7 @@ def test_the_repl_catches_sigint_between_start_session_and_the_rc(
         signal.signal(signal.SIGINT, before)
     assert calls == [
         ("start_session", (True, signal.SIG_DFL)),
-        ("run_rc", ("session", signal.default_int_handler)),
-        ("Repl", "session"),
+        ("run_rc", (fake, signal.default_int_handler)),
+        ("Repl", fake),
+        ("leave", fake),
     ]

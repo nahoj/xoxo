@@ -402,6 +402,8 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 - leaving xoxo waits for it to end, `disown` or not
 - a program of it that opens the terminal itself (`sudo`, `ssh`) competes with the prompt, until `fg` gives it the terminal alone
 
+The captured streams of `!(p)` are pipes, which nothing reads before `.wait()`, `.lines()` or `.chunks()`: as a bash coproc, a job that fills one is blocked until then. So `!(server |-OE)` is the job whose output should just show. `.wait()` reads both streams at once, to their end: like `$(…)`, it also waits for a background command that keeps one. A `Job` that is discarded stays blocked; leaving xoxo closes the pipes, so that a program that still writes gets `SIGPIPE`, and a function alias `BrokenPipeError`.
+
 A [`Job`](../python_api.g.md#job) is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors (use `.wait()` or `![…]`), so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
 
 ```xoxo
@@ -412,7 +414,7 @@ j = !(make)               # a Job
 print(j.returncode)       # error: use `.wait().returncode`, or `![…]` to run and wait
 ```
 
-`j.lines()` and `j.chunks()` give the job's stdout while it runs: lines as text without their newline, or the bytes of each read; `j.jsonl()` and `j.paths()` make a value of each line ([converters](#converters)). At the end they wait for the job and raise `CommandError` if it failed, as `$(…)` does. Closing one early (`break`, an exception, ^C) ends the job's processes with `SIGTERM`, and its status raises nothing. One reader per job: a second call, or one after `.wait()`, is a `RuntimeError` (use `.wait().out`); `!(p |-O)` has no stdout to read.
+`j.lines()` and `j.chunks()` give the job's stdout while it runs: lines as text without their newline, or the bytes of each read; `j.jsonl()` and `j.paths()` make a value of each line ([converters](#converters)). A slow loop holds the job back. None of it is kept: after them `.wait()` gives the status and `.err`, and `.out` is an error. At the end they wait for the job and raise `CommandError` if it failed, as `$(…)` does. Closing one early (`break`, an exception, ^C) ends the job's processes with `SIGTERM` and closes its stdout, and its status raises nothing. One reader per job: a second call, or one after `.wait()`, is a `RuntimeError`; `!(p |-O)` has no stdout to read.
 
 ```xoxo
 for line in !(tail -f log).lines():

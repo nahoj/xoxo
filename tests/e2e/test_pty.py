@@ -1126,3 +1126,32 @@ def test_ctrl_z_at_the_prompt_does_not_end_the_wait_of_a_jobs_capture(
         _read_for(fd, 0.5)  # the capture still waits
         (tmp_path / "home" / "go").touch()
         _until_shown(fd, b"got 'a\\nlate'")
+
+
+def test_ctrl_c_ends_the_wait_of_a_job_which_goes_on(tmp_path: Path) -> None:
+    marker = "sleep 30.781"
+    with _shell(tmp_path, marker) as (_, fd):
+        os.write(fd, f"j = !({marker})\r".encode())
+        _to_the_prompt(fd, 5)
+        os.write(fd, b"j.wait()\r")
+        _until_running(fd, marker)
+        assert not _at_prompt(_read_for(fd, 1.0)), "did not wait"
+        _ctrl_c_to_the_prompt(fd)
+        os.write(fd, b"print('done is', j.done)\r")
+        _until_prompt_after(fd, b"done is False")
+
+
+def test_exit_does_not_wait_for_an_unread_job_in_a_thread(tmp_path: Path) -> None:
+    """The function writes without end: its pipes are closed, so it ends."""
+    with _shell(tmp_path) as (pid, fd):
+        os.write(fd, b"def f(args): while True: print('y')\r")
+        _to_the_prompt(fd, 5)
+        os.write(fd, b"aliases['f'] = f\r")
+        _to_the_prompt(fd, 5)
+        os.write(fd, b"j = !(f)\r")
+        _to_the_prompt(fd, 5)
+        os.write(fd, b"exit\r")
+        t0 = time.monotonic()
+        while os.waitpid(pid, os.WNOHANG) == (0, 0):  # the bash ends after xoxo
+            assert time.monotonic() - t0 < 10, "xoxo did not leave"
+            _read_for(fd, 0.1)

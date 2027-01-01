@@ -40,6 +40,7 @@ class FakeProc:
         self.not_found: int | None = None
         self.not_found_name: str | None = None
         self.stopped = False
+        self.lazy = False
         self._statuses = statuses
 
     def wait(self) -> tuple[int, ...]:

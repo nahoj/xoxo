@@ -55,7 +55,7 @@ Decisions 2 and 204 are rewritten: options set aside: temp files (disk grows whi
 **Do:** the design above for the captures that wait. Also a capture inside a stage's or job's thread, nested captures, a thread job started inside a capture (it keeps the pipe: the capture waits, as bash).
 **Done:** rows for each, with more output than a pipe holds (1 MiB), stdout and stderr together and apart, ^C (e2e pty), no leftover fd after many captures; the reference says what now waits; `uv run pytest -m perf` passes.
 
-### [ ] T90.2 `!(…)` jobs through pipes
+### [x] T90.2 `!(…)` jobs through pipes
 
 **Do:** the design above for jobs; `streams.follow` goes.
 **Done:** rows for: `.wait()` on a job that filled both pipes; `.lines()` on one that writes 1 MiB to stderr; a slow reader holding the producer back; `while not j.done` on a small job; `break` out of `.lines()`; a discarded job; leaving a script with an unread job (a program and a function alias).

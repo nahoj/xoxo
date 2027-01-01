@@ -153,13 +153,16 @@ def run_stdin(session: Session) -> int:
 
 
 def guarded(session: Session, run: Callable[[], int]) -> int:
-    """Run a script: `exit` gives its status, ^C is ``interrupted``."""
+    """Run a script: `exit` gives its status, ^C is ``interrupted``. The session is
+    left at the end (``Session.leave``)."""
     try:
         return run()
     except SystemExit as exit_:  # the `exit` command
         return report_exit(exit_)
     except KeyboardInterrupt:
         interrupted(session)
+    finally:
+        session.leave()
 
 
 def interrupted(session: Session | None) -> NoReturn:

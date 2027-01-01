@@ -408,6 +408,26 @@ def test_what_xoxo_closes_so_that_a_capture_gets_its_end(
     assert ProcProxyThread.run.__wrapped__  # type: ignore[attr-defined]
 
 
+def test_what_xoxo_reads_of_an_unthreadable_alias(xonsh_session: XonshBackend) -> None:
+    """``xonsh_jobtable.lazy_specs``: its proc is a ``ProcProxy``, which is no thread,
+    and runs the function in ``wait``."""
+    from xonsh.procs.proxies import ProcProxy, ProcProxyThread
+
+    assert not issubclass(ProcProxyThread, ProcProxy)
+    assert "run_with_partial_args(" in inspect.getsource(ProcProxy.wait)
+
+
+def test_what_xoxo_wraps_so_that_a_job_gets_a_broken_pipe(
+    xonsh_session: XonshBackend,
+) -> None:
+    """``xonsh_aliases.install_job_broken_pipe``: xonsh's stream of a thread swallows
+    a failed write."""
+    from xonsh.procs.proxies import FileThreadDispatcher
+
+    original = FileThreadDispatcher.write.__wrapped__  # type: ignore[attr-defined]
+    assert "except OSError:" in inspect.getsource(original)
+
+
 # --- the alias table  (T21.3) ----------------------------------------
 
 

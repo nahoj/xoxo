@@ -382,3 +382,103 @@ def f():
 aliases["f"] = f
 echo | f
 #> 2
+
+# `!(…)`: pipes that nothing reads before `.wait()`, `.lines()` or `.chunks()` (decision
+# 2). 4 MiB: more than a pipe holds, also one that a program enlarged (uutils, 1 MiB).
+# `.wait()` reads both at once, of a job blocked on them
+import time
+j = !(sh -c 'head -c 4194304 /dev/zero; head -c 4194304 /dev/zero >&2')
+time.sleep(0.3)
+print(j.done)
+r = j.wait()
+print(len(r.raw_out), len(r.raw_err), r.returncode)
+#> False
+#> 4194304 4194304 0
+
+# `.lines()` reads stderr meanwhile; what it streamed is not kept
+j = !(sh -c 'head -c 4194304 /dev/zero >&2; echo a; echo b')
+@ print(list(j.lines()), len(j.wait().raw_err))
+@ print(j.wait().out)
+#> ['a', 'b'] 4194304
+#? 1
+
+# a slow reader holds the producer back
+import os, time
+j = !(sh -c 'head -c 4194304 /dev/zero; echo > done')
+chunks = j.chunks()
+n = len(next(chunks))
+time.sleep(0.3)
+print(os.path.exists("done"), n <= 65536)
+print(n + sum(map(len, chunks)), os.path.exists("done"))
+#> False True
+#> 4194304 True
+
+# `.wait()` inside the loop loses nothing
+j = !(printf 'a\nb\n')
+for line in j.lines(): print(line, j.wait().returncode)
+#> a 0
+#> b 0
+
+# a small job ends unread
+import time
+j = !(echo small)
+while not j.done: time.sleep(0.01)
+print(repr(j.wait().out))
+#> 'small\n'
+
+# `break` ends a job that writes without end: SIGTERM, or SIGPIPE
+j = !(yes)
+for line in j.lines(): break
+print(line, j.done, j.wait().returncode in (141, 143))
+#> y True True
+
+# and does not wait for what the job left behind, which keeps its stderr
+import time
+t = time.monotonic()
+j = !(sh -c '(sleep 5.4848 >/dev/null &); echo x; exec sleep 30')
+for line in j.lines(): break
+print(line, time.monotonic() - t < 4)
+#> x True
+
+# a discarded job is neither read nor ended
+import gc, os, time
+!(sh -c 'head -c 4194304 /dev/zero; echo > done')
+gc.collect()
+time.sleep(0.3)
+print(os.path.exists("done"))
+#> False
+
+# a job that is a thread: a function that prints without end gets `BrokenPipeError`
+def flood(args):
+    import sys
+    for i in range(100000): print("e" * 40, file=sys.stderr)
+    print("a")
+aliases["flood"] = flood
+j = !(flood)
+print(list(j.lines()), len(j.wait().err))
+def endless(args):
+    while True: print("y")
+aliases["endless"] = endless
+j = !(endless)
+for line in j.lines(): break
+print(line, repr(j.wait().err), j.wait().returncode)
+#> ['a'] 4100000
+#> y '' 141
+
+# an `@unthreadable` function runs in `.wait()`, on the main thread: what it writes
+# to its `stdout` is read meanwhile
+from xonsh.tools import unthreadable
+@unthreadable
+def u(args, stdout=None): stdout.write("x" * 4194304)
+aliases["u"] = u
+print(len(!(u).wait().out))
+#> 4194304
+
+# no copy of a write end is left, else these would not end
+def up(args, stdin): print(stdin.read().upper(), end="")
+aliases["up"] = up
+print([j.wait().out for j in (!(echo a | cat), !(echo b | up), !(up < <(echo c)))])
+x = $(@ j = !(echo d); @ print(j.wait().out, end=""))
+print(repr(x))
+#> ['a\n', 'B\n', 'C\n']
+#> 'd'

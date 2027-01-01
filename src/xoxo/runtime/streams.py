@@ -5,7 +5,8 @@ the only code that swaps the process's descriptors: see its docstring for the ru
 ``job_streams`` copies them for a background job that is a thread.
 ``TempDir`` is one private directory per session, made on first use and removed by
 ``Session.close``; ``TempFiles`` are one pipeline's files, removed when it ends.
-``CapturePipes`` are the pipes of one capture, read into memory as they are written.
+``CapturePipes`` are the pipes of one capture that waits, read into memory as they are
+written (a job's are ``job_pipes``).
 """
 
 import fcntl
@@ -17,10 +18,9 @@ import stat
 import sys
 import tempfile
 import threading
-import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Protocol
 
@@ -29,8 +29,7 @@ from xoxo.runtime.types import Redirect, RedirectError, decode
 
 
 class TempDir:
-    """The private directory of a session, where stdin values, `<(L)` and the
-    captures of jobs live.
+    """The private directory of a session, where stdin values and `<(L)` live.
 
     It is created on first use and removed by ``cleanup``, so a session that never
     needs a temp file leaves nothing behind.
@@ -74,21 +73,13 @@ class TempFiles:
             path.write_bytes(content)
         return path
 
-    def capture(self) -> "Sink":
-        """A fresh file for the commands to write a captured stream to."""
-        return _CaptureFile(self.new(), self)
-
     def adopt(self, paths: Iterable[str]) -> None:
         """Take charge of files made elsewhere (`<(L)`): removed with the others."""
         self._paths.extend(Path(p) for p in paths)
 
     def text(self, path: Path) -> str:
         """What a command wrote there, decoded; nothing if it never ran."""
-        return decode(self.data(path))
-
-    def data(self, path: Path) -> bytes:
-        """What a command wrote there; nothing if it never ran."""
-        return path.read_bytes() if path.exists() else b""
+        return decode(path.read_bytes()) if path.exists() else ""
 
     def discard(self) -> None:
         """Remove the files that exist."""
@@ -98,21 +89,13 @@ class TempFiles:
 
 class Sink(Protocol):
     """Where a captured stream goes: ``path`` for the redirections, and ``data``,
-    what was written there, once the commands have been waited for."""
+    what was written there, once the commands have been waited for (None: it was
+    streamed, and is not kept)."""
 
     @property
     def path(self) -> Path: ...
 
-    def data(self) -> bytes: ...
-
-
-@dataclass(frozen=True)
-class _CaptureFile:
-    path: Path
-    files: TempFiles
-
-    def data(self) -> bytes:
-        return self.files.data(self.path)
+    def data(self) -> bytes | None: ...
 
 
 # How long one turn of the wait for the end of a pipe lasts.
@@ -198,29 +181,6 @@ class CapturePipes:
         pipe = CapturePipe(self._stops)
         self._pipes.append(pipe)
         return pipe
-
-
-def follow(path: Path, is_done: Callable[[], bool]) -> Iterator[bytes]:
-    """What a running job writes to ``path`` (decision 204), as it is written: each
-    read of up to 64 KiB; with nothing new, a pause of 10 ms unless the job is done,
-    which ends it after one last read to the end. The file may not exist yet."""
-    fd = None
-    try:
-        while True:
-            done = is_done()  # asked before the read: what it wrote is read
-            if fd is None:
-                with suppress(FileNotFoundError):
-                    fd = os.open(path, os.O_RDONLY)
-            data = os.read(fd, 65536) if fd is not None else b""
-            if data:
-                yield data
-            elif done:
-                return
-            else:
-                time.sleep(0.01)
-    finally:
-        if fd is not None:
-            os.close(fd)
 
 
 def flush_std() -> None:

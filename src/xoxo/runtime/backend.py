@@ -49,6 +49,9 @@ class Proc(Protocol):
     stopped: bool
     """Set by ``wait``: ^Z stopped the pipeline, whose commands are still there."""
 
+    lazy: bool
+    """A command of it runs only in ``wait``, on the caller's thread."""
+
     def wait(self) -> tuple[int, ...]:
         """Wait; per-command statuses (signal n is 128+n, not started 127)."""
         ...

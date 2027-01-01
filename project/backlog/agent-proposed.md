@@ -20,6 +20,8 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 - **A command in a thread cannot read the terminal when its pipeline has a process** (found 2027-01-01, probing): `( seq 5 | fzf ) | cat` gives nothing, `fzf` exits 2: the thread's commands stay in xoxo's process group while `cat`'s owns the terminal. bash runs it.
 - **A thread job's command stops other jobs' commands** (found doing T90.1, there before): `def later(): $ sh -c 'while :; do sleep 0.1; done' &`, `( later(); sleep 1.5; echo a ) &`, `sleep 30`: when the job runs `echo a`, the `sh` is stopped (state T). Probably a terminal call from the job's thread: the signal goes to xoxo's whole process group, which is not the terminal's then.
+- **A function that prints without end, as a stage** (found doing T90.2, there before): `f | head -1` with `def f(args): while True: print("x")` never ends, as Xonsh's `sys.stdout` of a thread swallows the failed write (`FileThreadDispatcher.write`). bash ends `f` by `SIGPIPE`. xoxo raises it for jobs only (`xonsh_aliases.install_job_broken_pipe`).
+- **An `@unthreadable` function as a job runs only at `.wait()`** (found doing T90.2, there before): `.done` stays False, so `while not j.done` and `j.lines()` never end, and `u &` never runs.
 
 ## Polish candidates
 

@@ -619,6 +619,37 @@ def test_many_captures_leave_no_descriptor_open(session: Session) -> None:
     assert open_descriptors() == before
 
 
+def test_many_jobs_leave_no_descriptor_open(session: Session) -> None:
+    """Read in each way, discarded, or failed to start: a copy of a write end would
+    also keep a ``wait`` from returning."""
+    o = session.ops
+    bad = replace(o.cmd(["true"]), redirects=(Redirect(2, "w", "/nonexistent/x"),))
+
+    def jobs() -> None:
+        o.start([INTERLEAVED], capture="both").wait()
+        o.start([INTERLEAVED, o.cmd(["cat"])], joins=("|",), capture="both").wait()
+        list(o.start([INTERLEAVED], capture="both").lines())
+        chunks = o.start([sh("yes")], capture="out").chunks()
+        next(chunks)
+        chunks.close()
+        with pytest.raises(RedirectError):
+            o.start([bad], capture="both")
+        discarded = o.start([o.cmd(["true"])], capture="both")
+        while not discarded.done:
+            time.sleep(0.01)
+
+    def settled() -> int:
+        # the next job's start closes the pipes of a discarded one that has ended
+        o.start([o.cmd(["true"])], capture="both").wait()
+        return open_descriptors()
+
+    jobs()  # what is opened once
+    before = settled()
+    for _ in range(10):
+        jobs()
+    assert settled() == before
+
+
 # --- background jobs with real processes (T6.10) ------------------------------------
 
 
@@ -635,9 +666,8 @@ def test_a_real_background_job_is_waited_for(session: Session) -> None:
 def test_a_real_job_captures_its_stdout_until_wait(session: Session) -> None:
     o = session.ops
     job = o.start([sh("sleep 0.1; echo late")], capture="out")
-    assert leftovers(session) != []  # the capture file waits for the job
     assert job.wait().out == "late\n"
-    assert leftovers(session) == []
+    assert leftovers(session) == []  # a pipe, not a file
 
 
 def test_a_real_job_reports_its_status(session: Session) -> None:
