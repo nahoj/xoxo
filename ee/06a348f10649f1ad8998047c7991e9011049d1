@@ -1,0 +1,29 @@
+src/xoxo/runtime/job_pipes.py
+  s_f20a1c2e7f2faa::t_f77f8554bbc7ed 159-161
+tests/cases/capturing.xo
+  s_f20a1c2e7f2faa::t_7bfafafef4e2e0 422-431
+project/STATUS.md
+  s_f20a1c2e7f2faa::t_8c07f106550bac 3,11
+project/TASKS.md
+  s_f20a1c2e7f2faa::t_697ee00e802419 9
+project/backlog/agent-proposed.md
+  s_f20a1c2e7f2faa::t_955f6428aa042e 22
+src/xoxo/runtime/types.py
+  s_f20a1c2e7f2faa::t_c773e4916185ac 4,352,359-362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ee06a348f10649f1ad8998047c7991e9011049d1",
+  "prompts": {},
+  "sessions": {
+    "s_f20a1c2e7f2faa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39e12337-178e-4ed5-b198-54e6c8a5836e",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
