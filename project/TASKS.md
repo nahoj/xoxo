@@ -60,7 +60,7 @@ Decisions 2 and 204 are rewritten: options set aside: temp files (disk grows whi
 **Do:** the design above for jobs; `streams.follow` goes.
 **Done:** rows for: `.wait()` on a job that filled both pipes; `.lines()` on one that writes 1 MiB to stderr; a slow reader holding the producer back; `while not j.done` on a small job; `break` out of `.lines()`; a discarded job; leaving a script with an unread job (a program and a function alias).
 
-### [ ] T90.3 The warning for a blocked job
+### [x] T90.3 The warning for a blocked job
 
 **Do:** the design above; one thread for all jobs, only while some are unread.
 **Done:** rows with the delay made short (a program, small writes, stderr alone; none when read or when not full; once); a pty row at the prompt; the reference (Background) says that an unread job blocks, and what to do (`|-OE` for a job whose output should just show).

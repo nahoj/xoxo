@@ -402,7 +402,7 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 - leaving xoxo waits for it to end, `disown` or not
 - a program of it that opens the terminal itself (`sudo`, `ssh`) competes with the prompt, until `fg` gives it the terminal alone
 
-The captured streams of `!(p)` are pipes, which nothing reads before `.wait()`, `.lines()` or `.chunks()`: as a bash coproc, a job that fills one is blocked until then. So `!(server |-OE)` is the job whose output should just show. `.wait()` reads both streams at once, to their end: like `$(…)`, it also waits for a background command that keeps one. A `Job` that is discarded stays blocked; leaving xoxo closes the pipes, so that a program that still writes gets `SIGPIPE`, and a function alias `BrokenPipeError`.
+The captured streams of `!(p)` are pipes, which nothing reads before `.wait()`, `.lines()` or `.chunks()`: as a bash coproc, a job that fills one is blocked until then. So `!(server |-OE)` is the job whose output should just show. On Linux, once a pipe has been full and unread for 5 s, a warning on stderr names the blocked job. `.wait()` reads both streams at once, to their end: like `$(…)`, it also waits for a background command that keeps one. A `Job` that is discarded stays blocked; leaving xoxo closes the pipes, so that a program that still writes gets `SIGPIPE`, and a function alias `BrokenPipeError`.
 
 A [`Job`](../python_api.g.md#job) is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors (use `.wait()` or `![…]`), so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
 

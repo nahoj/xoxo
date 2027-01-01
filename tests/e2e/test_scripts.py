@@ -1544,3 +1544,70 @@ def test_file_is_defined_only_in_a_file(xoxo, tmp_path: Path) -> None:  # type: 
     for done in (xoxo("-c", "@ print(__file__)"), xoxo(stdin="@ print(__file__)\n")):
         assert done.returncode == 1
         assert "NameError: name '__file__' is not defined" in done.stderr
+
+
+_SHORT_DELAY = (
+    "import time\nimport xoxo.runtime.job_pipes as job_pipes\n"
+    "job_pipes.BLOCKED_AFTER = 0.2\n"
+)
+# Writes of 3000 bytes: 16 take the 16 buffers of a pipe, well below its 64 KiB
+_SMALL = (
+    "@(sys.executable) -c 'import os; [os.write(1, bytes(3000)) for _ in range({})];"
+    " os._exit(0)'"
+)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="no warning elsewhere")
+@pytest.mark.parametrize(
+    ("code", "warned"),
+    [
+        pytest.param("j = !(yes)\ntime.sleep(2)", ["yes"], id="a program, once"),
+        pytest.param(
+            f"import sys\nj = !({_SMALL.format(18)})\ntime.sleep(2)",
+            ["/"],
+            id="small writes, below the capacity",
+        ),
+        pytest.param(
+            "j = !(sh -c 'exec yes >&2')\ntime.sleep(2)", ["sh"], id="stderr alone"
+        ),
+        pytest.param(
+            "def f(args):\n    while True: print('y')\naliases['f'] = f\n"
+            "j = !(f)\ntime.sleep(2)",
+            ["f"],
+            id="a function alias",
+        ),
+        pytest.param("!(yes)\ntime.sleep(2)", ["yes"], id="a discarded job"),
+        pytest.param(
+            "r = ![@ j = !(yes); @ time.sleep(2); $ true |-e]\nprint(r.err, end='')",
+            ["yes"],
+            id="not in a capture",
+        ),
+        pytest.param(
+            "j = !(yes)\nlines = j.lines()\nnext(lines)\ntime.sleep(1)\nlines.close()",
+            [],
+            id="streamed, if slowly",
+        ),
+        pytest.param(
+            "j = !(sh -c 'yes | head -c 10000000; sleep 1')\nj.wait()",
+            [],
+            id="waited for",
+        ),
+        pytest.param(
+            "j = !(sh -c 'echo a; sleep 2')\ntime.sleep(1)", [], id="not full"
+        ),
+        pytest.param(
+            f"import sys\nj = !({_SMALL.format(16)})\ntime.sleep(1)",
+            [],
+            id="full, but ended",
+        ),
+    ],
+)
+def test_the_warning_of_a_blocked_job(xoxo, code: str, warned: list[str]) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", _SHORT_DELAY + code)
+    line = (
+        r"warning: job ['\"](\w+|/).* is blocked: its output is not being read "
+        r"\(call \.wait\(\) or \.lines\(\)\)"
+    )
+    said = [re.fullmatch(line, text) for text in done.stderr.splitlines()]
+    assert [m and m[1] for m in said] == warned, done.stderr
+    assert (done.stdout, done.returncode) == ("", 0), done.stderr

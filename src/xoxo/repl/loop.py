@@ -6,10 +6,12 @@ import os
 import sys
 import termios
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from prompt_toolkit import PromptSession
+from prompt_toolkit.application import run_in_terminal
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.completion import Completer
@@ -211,6 +213,7 @@ class Repl:
                 "output": output,
             }
         )
+        session.warn = self._above_the_prompt(session.warn)
         session.backend.fire_event(
             "on_ptk_create",
             prompter=self.prompt,
@@ -226,6 +229,25 @@ class Repl:
         # Markers show in the bottom toolbar until the next keystroke.
         self.prompt.default_buffer.on_text_changed += self._clear_markers
         self.prompt.default_buffer.on_cursor_position_changed += self._clear_markers
+
+    def _above_the_prompt(self, write: Callable[[str], None]) -> Callable[[str], None]:
+        """``write``, called from another thread: while a line is being typed, what it
+        writes goes above it, and the line is drawn again."""
+
+        def warn(line: str) -> None:
+            app = self.prompt.app
+            loop, context = app.loop, app.context
+            if app.is_running and loop is not None and context is not None:
+                # RuntimeError: the line was accepted since, and its loop is closed
+                with contextlib.suppress(RuntimeError):
+                    loop.call_soon_threadsafe(
+                        lambda: run_in_terminal(lambda: write(line)),
+                        context=context.copy(),
+                    )
+                    return
+            write(line)
+
+        return warn
 
     def _variable(self, name: str) -> bool | None:
         """For highlighting: whether a variable ``name`` is set, or None when Python

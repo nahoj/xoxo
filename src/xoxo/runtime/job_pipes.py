@@ -2,22 +2,28 @@
 
 Nothing reads them before the job is waited for or its stdout streamed: a job whose
 output is not read blocks on a full pipe, as a bash coproc. ``JobPipes`` are one
-job's; ``OpenJobPipes`` are the session's that may still be open, which leaving the
-shell closes.
+job's; ``OpenJobPipes`` are the session's that may still be open: it says when one of
+them is blocked, and leaving the shell closes them.
 """
 
 import os
 import select
+import sys
 import threading
+import time
 import weakref
 from collections.abc import Callable, Generator
 from pathlib import Path
 
 from xoxo.runtime.streams import Sink
+from xoxo.runtime.types import Job
 
 # How long one turn of a wait for data lasts: a stage's ^C arrives between two
 # bytecodes only.
 _TURN = 0.05
+# How long, in seconds, a pipe that nothing reads is full before a warning says that
+# its job is blocked; it is looked at five times as often. The tests shorten it.
+BLOCKED_AFTER = 5.0
 
 
 class _JobPipe:
@@ -61,6 +67,23 @@ class _JobPipe:
         ready.register(self.fd, select.POLLIN)
         return any(events & select.POLLHUP for _, events in ready.poll(0))
 
+    def full(self) -> bool:
+        """Whether a writer would block (Linux): no buffer of the pipe is free, which
+        small writes reach below its capacity. Asked of a write end of its own, opened
+        for the time of the question."""
+        if self.hung_up():
+            return False
+        try:
+            write = os.open(f"/proc/self/fd/{self.fd}", os.O_WRONLY | os.O_NONBLOCK)
+        except OSError:  # no /proc, or no descriptor left: no warning
+            return False
+        try:
+            ready = select.poll()
+            ready.register(write, select.POLLOUT)
+            return not any(events & select.POLLOUT for _, events in ready.poll(0))
+        finally:
+            os.close(write)
+
     def close_write(self) -> None:
         if self._write is not None:
             write, self._write = self._write, None
@@ -82,7 +105,10 @@ class JobPipes:
         self._pipes: list[_JobPipe] = []
         self._lock = threading.RLock()  # a signal handler closes them too
         self._reader: int | None = None  # the thread that waits or streams
-        self._job: weakref.ref[object] | None = None
+        self._job: weakref.ref[Job] | None = None
+        self.cmd = ""  # how the warning names the job
+        self._full_since: float | None = None  # a pipe, unread
+        self._warned = False
 
     def new(self) -> Sink:
         pipe = _JobPipe()
@@ -95,9 +121,10 @@ class JobPipes:
         for pipe in self._pipes:
             pipe.close_write()
 
-    def owned_by(self, job: object) -> None:
+    def owned_by(self, job: Job) -> None:
         """``job`` alone can read them."""
         self._job = weakref.ref(job)
+        self.cmd = job.cmd
 
     def drain(self) -> None:
         """Read every pipe to its end, keeping what comes."""
@@ -177,6 +204,28 @@ class JobPipes:
             self.close()
         return True
 
+    def may_block(self) -> bool:
+        """Whether a warning may still be due: none was given, and something holds the
+        write end of an open pipe."""
+        with self._lock:
+            return not self._warned and not all(p.hung_up() for p in self._pipes)
+
+    def blocked(self, delay: float) -> bool:
+        """Whether a pipe that nothing reads has now been full for ``delay`` seconds,
+        as seen at each call: true once."""
+        now = time.monotonic()
+        with self._lock:
+            read = self._reader is not None or any(p.streamed for p in self._pipes)
+            if read or not any(pipe.full() for pipe in self._pipes):
+                self._full_since = None
+                return False
+            if self._full_since is None:
+                self._full_since = now
+            if now - self._full_since < delay:
+                return False
+            self._warned = True
+            return True
+
     def _open(self) -> bool:
         return any(pipe.fd is not None for pipe in self._pipes)
 
@@ -199,18 +248,43 @@ class JobPipes:
 
 class OpenJobPipes:
     """The session's job pipes that may still be open: a discarded ``Job`` keeps
-    its own, as its output may still be written."""
+    its own, as its output may still be written.
 
-    def __init__(self) -> None:
+    On Linux, one thread watches them while one may block, and warns once of each job
+    that a full pipe blocks."""
+
+    def __init__(self, warn: Callable[[str], None]) -> None:
+        """``warn`` shows a line to the user; it is called on the watching thread."""
+        self._warn = warn
         self._jobs: list[JobPipes] = []
         self._lock = threading.RLock()
+        self._watcher: threading.Thread | None = None
 
     def add(self, pipes: JobPipes) -> None:
         with self._lock:
             self._jobs = [p for p in self._jobs if not p.spent()]
-            if not pipes.spent():
-                self._jobs.append(pipes)
+            if pipes.spent():
+                return
+            self._jobs.append(pipes)
+            if sys.platform == "linux" and self._watcher is None:
+                self._watcher = threading.Thread(target=self._watch, daemon=True)
+                self._watcher.start()
 
     def leave(self) -> None:
         for pipes in list(self._jobs):
             pipes.leave()
+
+    def _watch(self) -> None:
+        while True:
+            time.sleep(BLOCKED_AFTER / 5)
+            with self._lock:
+                watched = [p for p in self._jobs if p.may_block()]
+                if not watched:
+                    self._watcher = None
+                    return
+            for pipes in watched:
+                if pipes.blocked(BLOCKED_AFTER):
+                    self._warn(
+                        f"warning: job {pipes.cmd!r} is blocked: its output is not "
+                        "being read (call .wait() or .lines())"
+                    )

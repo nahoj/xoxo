@@ -1155,3 +1155,23 @@ def test_exit_does_not_wait_for_an_unread_job_in_a_thread(tmp_path: Path) -> Non
         while os.waitpid(pid, os.WNOHANG) == (0, 0):  # the bash ends after xoxo
             assert time.monotonic() - t0 < 10, "xoxo did not leave"
             _read_for(fd, 0.1)
+
+
+def test_the_warning_of_a_blocked_job_goes_above_the_line_being_typed(
+    tmp_path: Path,
+) -> None:
+    marker = "yes warned.782"
+    with _shell(tmp_path, marker) as (_, fd):
+        os.write(fd, b"import xoxo.runtime.job_pipes as p; p.BLOCKED_AFTER = 1\r")
+        _to_the_prompt(fd, 5)
+        os.write(fd, f"j = !({marker})\r".encode())
+        _to_the_prompt(fd, 5)
+        os.write(fd, b"echo typ")
+        shown = _until_shown(fd, b"(call .wait() or .lines())")
+        after = shown.partition(b".lines())")[2]
+        t0 = time.monotonic()
+        while b"echo typ" not in after:  # the line, drawn again
+            assert time.monotonic() - t0 < 10, after
+            after += ANSI.sub(b"", _read_for(fd, 0.1))
+        os.write(fd, b"ed\r")
+        _until_prompt_after(fd, b"\r\ntyped\r\n")

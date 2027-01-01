@@ -3,7 +3,7 @@
 import contextlib
 import os
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from xoxo.runtime.backend import Backend
 from xoxo.runtime.job_pipes import OpenJobPipes
@@ -13,6 +13,9 @@ from xoxo.runtime.ops import Ops
 from xoxo.runtime.streams import TempDir
 from xoxo.runtime.types import Result
 from xoxo.runtime.variables import Builtins, Variables, count_in
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class Options(Protocol):
@@ -57,7 +60,10 @@ class Session:
         # where `$[…]` writes. None: it writes where `![…]` does.
         self.own_streams: tuple[int, int] | None = None
         self.background = BackgroundJobs()
-        self.job_pipes = OpenJobPipes()  # those of `!(…)` jobs
+        # Shows the user a line that no command writes, from any thread (the REPL puts
+        # its own, which keeps the line being typed).
+        self.warn: Callable[[str], None] = self._write_warning
+        self.job_pipes = OpenJobPipes(lambda line: self.warn(line))  # of `!(…)` jobs
         self.options: Options = DefaultOptions()
         self.ops = Ops(self)
 
@@ -69,6 +75,12 @@ class Session:
     @last_result.setter
     def last_result(self, result: Result) -> None:
         self._last_result.set(result)
+
+    def _write_warning(self, line: str) -> None:
+        """On the shell's own stderr, whatever captures it meanwhile."""
+        fd = 2 if self.own_streams is None else self.own_streams[1]
+        with contextlib.suppress(OSError):
+            os.write(fd, f"{line}\n".encode(errors="surrogateescape"))
 
     def leave(self) -> None:
         """The shell is about to leave: what would keep it from it is closed. Before

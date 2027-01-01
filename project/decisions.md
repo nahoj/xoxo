@@ -16,7 +16,7 @@ Why: no Xonsh parser on the path; two front ends on one execer are avoided.
 
 ## 2. Stream wiring
 
-A capture is a pipe, that ends at end of file. One that waits (`$(…)`, `${ … }`, `![…]` with flags) is read into memory as it is written, by a thread. A job's (`!(…)`) is read only by `.wait()`, `.lines()` or `.chunks()`: unread, the job blocks, as a bash coproc. Stdin values and `<(L)` (197) are temp files. Xonsh is given paths for all of them (`/dev/fd/N` for a pipe), never its capture modes.
+A capture is a pipe, that ends at end of file. One that waits (`$(…)`, `${ … }`, `![…]` with flags) is read into memory as it is written, by a thread. A job's (`!(…)`) is read only by `.wait()`, `.lines()` or `.chunks()`: unread, the job blocks, as a bash coproc, and a warning says so (Linux). Stdin values and `<(L)` (197) are temp files. Xonsh is given paths for all of them (`/dev/fd/N` for a pipe), never its capture modes.
 
 Options: temp files for the captures too (what a background command writes after is lost, and the disk grows while a job streams, which is polled); for a job, reading it until a reader asks (it never blocks, but no other shell does that) or a timeout that kills it. Why: as other shells, with backpressure (the PO, 2027-01-01); paths avoid Xonsh's threadable/PTY guessing.
 
