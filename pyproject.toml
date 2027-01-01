@@ -93,6 +93,11 @@ module = "jedi.*"
 ignore_missing_imports = true
 follow_imports = "skip"
 
+# Not a dependency: `.yaml()` imports it if it is there.
+[[tool.mypy.overrides]]
+module = "yaml"
+ignore_missing_imports = true
+
 [[tool.mypy.overrides]]
 module = "xonsh.*"
 ignore_missing_imports = true

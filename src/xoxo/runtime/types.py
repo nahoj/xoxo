@@ -1,9 +1,14 @@
 """Values that cross the backend seam and reach users."""
 
 import subprocess
-from collections.abc import Callable, Container, Generator, Iterator, Mapping
+from collections.abc import Callable, Container, Generator, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import Literal
+from functools import partial
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from xml.etree import ElementTree
 
 _REPR_ERR_MAX = 40
 
@@ -15,6 +20,25 @@ def decode(data: bytes) -> str:
 
 def _bytes(data: str | bytes | None) -> bytes | None:
     return data.encode("utf-8", "surrogateescape") if isinstance(data, str) else data
+
+
+# The user's converters (`@converter`), by name: `Result` and `Job` find them there.
+_CONVERTERS: dict[str, Callable[[str], object]] = {}
+
+
+# What `.jsonl()` and `.paths()` make of lines, on a `Result` and on a `Job`.
+def _json_values(lines: Iterable[str]) -> Iterator[object]:
+    import json
+
+    for line in lines:
+        if line.strip():
+            yield json.loads(line)
+
+
+def _paths(lines: Iterable[str]) -> Iterator[Path]:
+    for line in lines:
+        if line:  # `Path("")` is `.`
+            yield Path(line)
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,9 +93,14 @@ class Result:
     and ``raw_err`` the bytes; reading one that was not captured is an error, not None.
     The names follow xonsh's ``CommandPipeline`` and Python's ``CompletedProcess``.
 
+    Converters read stdout as a value: ``.json()``, ``.lines()`` and the others below,
+    and the user's own (``@converter``). They raise ``CommandError`` when the command
+    failed.
+
     ```xoxo
     r = ![git rev-parse --abbrev-ref HEAD |-o]
     if r: print("on", r.out.strip())
+    for path in ![git ls-files |-o].paths(): print(path.suffix)
     ```
     """
 
@@ -167,6 +196,79 @@ class Result:
 
         return parse(self.out, self.argv, parser)
 
+    def _output(self) -> bytes:
+        """Stdout as a converter reads it: an error when it was not captured, then when
+        the command failed."""
+        data = self.raw_out
+        self.check_returncode()
+        return data
+
+    def _convert(self, func: Callable[[str], object]) -> object:
+        return func(decode(self._output()))
+
+    def json(self) -> Any:
+        """Stdout parsed as one JSON value."""
+        import json
+
+        return json.loads(decode(self._output()))
+
+    def jsonl(self) -> list[Any]:
+        """Each line of ``lines`` parsed as JSON; blank lines are skipped."""
+        return list(_json_values(self.lines()))
+
+    def lines(self) -> list[str]:
+        """Stdout cut into lines, without their newline."""
+        *lines, last = decode(self._output()).split("\n")
+        if last:
+            lines.append(last)
+        return lines
+
+    def path(self) -> Path | None:
+        """The first line as a ``Path``, not stripped; ``None`` when there is no output
+        or that line is empty."""
+        lines = self.lines()
+        return Path(lines[0]) if lines and lines[0] else None
+
+    def paths(self) -> list[Path]:
+        """Each line as a ``Path``, not stripped; empty lines are skipped."""
+        return list(_paths(self.lines()))
+
+    def yaml(self) -> Any:
+        """Stdout parsed as one YAML document, by PyYAML's ``safe_load``. PyYAML does
+        not come with xoxo: without it, an ``ImportError``."""
+        text = decode(self._output())
+        try:
+            import yaml
+        except ImportError:
+            raise ModuleNotFoundError(
+                "`.yaml()` needs PyYAML: install the package `pyyaml` in xoxo's "
+                "environment"
+            ) from None
+        return yaml.safe_load(text)
+
+    def toml(self) -> dict[str, Any]:
+        """Stdout parsed as a TOML document."""
+        import tomllib
+
+        return tomllib.loads(decode(self._output()))
+
+    def xml(self) -> "ElementTree.Element[str]":
+        """Stdout parsed as XML: its root ``Element``, by ``xml.etree.ElementTree``."""
+        from xml.etree import ElementTree
+
+        # the bytes: an XML declaration may name another encoding than UTF-8
+        return ElementTree.fromstring(self._output())
+
+    if not TYPE_CHECKING:  # mypy still refuses an unknown attribute
+
+        def __getattr__(self, name: str) -> object:
+            func = _CONVERTERS.get(name)
+            if func is not None:
+                return partial(self._convert, func)
+            # Also reached when a property raised (`NotCapturedError` is an
+            # `AttributeError`): this raises its error again.
+            return object.__getattribute__(self, name)
+
     def _key(self) -> tuple[object, ...]:
         return (self.returncode, self.pipestatus, self._stdout, self._stderr, self.cmd)
 
@@ -208,6 +310,9 @@ class Job:
     make lint
     if not tests.wait(): print("tests failed")
     ```
+
+    It has the converters of a ``Result``: ``lines``, ``jsonl`` and ``paths`` give
+    their values as the output arrives, the others wait for the job.
     """
 
     cmd: str
@@ -274,6 +379,45 @@ class Job:
         """
         return self._split(self.chunks())
 
+    def jsonl(self) -> Iterator[Any]:
+        """``lines`` parsed as JSON, one by one; blank lines are skipped."""
+        lines = self._split(self.chunks())
+        return self._closing(lines, _json_values(lines))
+
+    def paths(self) -> Iterator[Path]:
+        """``lines`` as ``Path``s, not stripped; empty lines are skipped."""
+        lines = self._split(self.chunks())
+        return self._closing(lines, _paths(lines))
+
+    def json(self) -> Any:
+        """``.wait().json()``: the whole output as one JSON value."""
+        return self.wait().json()
+
+    def path(self) -> Path | None:
+        """``.wait().path()``: the first line as a ``Path``."""
+        return self.wait().path()
+
+    def yaml(self) -> Any:
+        """``.wait().yaml()``: the whole output as YAML."""
+        return self.wait().yaml()
+
+    def toml(self) -> dict[str, Any]:
+        """``.wait().toml()``: the whole output as TOML."""
+        return self.wait().toml()
+
+    def xml(self) -> "ElementTree.Element[str]":
+        """``.wait().xml()``: the whole output as XML."""
+        return self.wait().xml()
+
+    @staticmethod
+    def _closing[T](source: Generator[str], values: Iterator[T]) -> Generator[T]:
+        """``values``, read from ``source``, which is closed with them: an error in one
+        ends the job, as a `break` does."""
+        try:
+            yield from values
+        finally:
+            source.close()
+
     @staticmethod
     def _split(chunks: Generator[bytes]) -> Generator[str]:
         try:
@@ -299,10 +443,29 @@ class Job:
         if name in _RESULT_NAMES:
             hint = f"use `.wait().{name}`, or `![…]` to run and wait"
             raise AttributeError(f"a Job has no `.{name}`: {hint}")
+        func = _CONVERTERS.get(name)
+        if func is not None:
+            return lambda: self.wait()._convert(func)
         raise AttributeError(f"'Job' object has no attribute {name!r}")
 
     def __repr__(self) -> str:
         return f"<job {self.cmd!r} {'done' if self.done else 'running'}>"
+
+
+def converter[F: Callable[[str], object]](func: F) -> F:
+    """Make ``func``, which makes a value from a command's output, a converter of its
+    name: ``r.name()`` on a ``Result``, ``j.name()`` on a ``Job`` (which waits).
+    A converter of that name is replaced; any other name they have is a
+    ``ValueError``, and so is a private one."""
+    name = func.__name__
+    taken = {*dir(Result), *dir(Job), *Job.__annotations__}
+    if name.startswith("_") or name in taken:
+        raise ValueError(
+            f"a converter cannot be named `{name}`: `Result` or `Job` use that name, "
+            "or it starts with `_`"
+        )
+    _CONVERTERS[name] = func
+    return func
 
 
 class CommandError(subprocess.CalledProcessError):

@@ -14,8 +14,9 @@ why. ``tools/test.py`` runs it first.
   seam); prompt_toolkit only in ``repl`` and ``interpreter.colors``; jedi only in
   ``completion.providers.jedi`` (and only from the warm-up or the worker, never before
   the first prompt; the language server's queries, ``lsp.python``, run on its worker
-  through ``submit`` and import no jedi); bracex in ``syntax.braces``, rich in ``repl.display``, jc in ``runtime.jc_parse`` (an optional extra) and wcmatch and natsort in
-  ``runtime.expand``, all imported on first use; pygls and lsprotocol in ``lsp``.
+  through ``submit`` and import no jedi); bracex in ``syntax.braces``, rich in ``repl.display``, jc in ``runtime.jc_parse`` (an optional extra), yaml in ``runtime.types``
+  (not a dependency) and wcmatch and natsort in ``runtime.expand``, all imported on
+  first use; pygls and lsprotocol in ``lsp``.
   ``lsp.positions`` and ``lsp.tokens`` import the standard library only.
 - ``RESTRICTED`` keeps the seam closed: each ``xonsh_*`` module is imported by
   ``xonsh_backend`` (and ``xonsh_jobtable`` also by ``xonsh_builtins`` and
@@ -145,6 +146,7 @@ THIRD_PARTY: dict[str, tuple[str, ...]] = {
     "bracex": ("xoxo.syntax.braces",),
     "rich": ("xoxo.repl.display",),
     "jc": ("xoxo.runtime.jc_parse",),
+    "yaml": ("xoxo.runtime.types",),
     "wcmatch": ("xoxo.runtime.expand",),
     "natsort": ("xoxo.runtime.expand",),
     "pygls": ("xoxo.lsp",),

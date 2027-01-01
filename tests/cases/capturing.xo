@@ -250,6 +250,32 @@ f <(echo a)
 #> a
 #? 1
 
+# converters: the captured stdout as a value (`tests/runtime/test_converters.py`)
+@ print(![printf '{"a": 1}' |-o].json(), !(printf '[2]').json())
+#> {'a': 1} [2]
+
+@ for p in !(printf 'a b\n\nc\n').paths(): print(repr(p.name))
+#> 'a b'
+#> 'c'
+
+@ print(![sh -c 'echo 1; exit 3' |-o].jsonl())
+#? 3
+
+@ print(![true].lines())
+#? 1
+
+# `break` out of `.jsonl()` ends the job at once
+@ import time; t = time.monotonic(); j = !(sh -c 'echo 1; echo 2; exec sleep 30')
+for v in j.jsonl(): break
+print(v, j.done, time.monotonic() - t < 5)
+#> 1 True True
+
+from xoxo import converter
+@converter
+def words(text: str): return text.split()
+print(![echo a b |-o].words(), !(echo c).words())
+#> ['a', 'b'] ['c']
+
 # `Result.parse()`: jc's value for the last command (decision 204)
 @ print(![env -i A=1 env |-o].parse())
 #> [{'name': 'A', 'value': '1'}]

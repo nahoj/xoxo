@@ -138,6 +138,7 @@ def test_runtime_names_are_importable_from_the_package() -> None:
     assert xoxo.CommandError is types.CommandError
     assert xoxo.Result is types.Result
     assert xoxo.Job is types.Job
+    assert xoxo.converter is types.converter
     with pytest.raises(AttributeError):
         xoxo.Nothing  # noqa: B018
 

@@ -8,18 +8,18 @@ The runtime's public names (``runtime/types.py``) are importable from here:
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from xoxo.runtime.types import CommandError, Job, Result
+    from xoxo.runtime.types import CommandError, Job, Result, converter
 
 __version__ = "0.1.0"
 
-__all__ = ["CommandError", "Job", "Result", "__version__"]
+__all__ = ["CommandError", "Job", "Result", "__version__", "converter"]
 
-_LAZY = frozenset({"CommandError", "Job", "Result"})
+_LAZY = frozenset({"CommandError", "Job", "Result", "converter"})
 
 
 def __getattr__(name: str) -> Any:
     if name in _LAZY:
-        from xoxo.runtime.types import CommandError, Job, Result
+        import xoxo.runtime.types as types
 
-        return {"CommandError": CommandError, "Job": Job, "Result": Result}[name]
+        return getattr(types, name)
     raise AttributeError(f"module 'xoxo' has no attribute {name!r}")

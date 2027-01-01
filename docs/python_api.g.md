@@ -10,9 +10,12 @@ What a pipeline returns. True when it succeeded (`returncode` is 0); never equal
 
 `out` and `err` are the captured streams, decoded and not stripped, `raw_out` and `raw_err` the bytes; reading one that was not captured is an error, not None. The names follow xonsh's `CommandPipeline` and Python's `CompletedProcess`.
 
+Converters read stdout as a value: `.json()`, `.lines()` and the others below, and the user's own (`@converter`). They raise `CommandError` when the command failed.
+
 ```xoxo
 r = ![git rev-parse --abbrev-ref HEAD |-o]
 if r: print("on", r.out.strip())
+for path in ![git ls-files |-o].paths(): print(path.suffix)
 ```
 
 ### `returncode`: `int`
@@ -61,6 +64,38 @@ print(r.out if r else "none")
 
 The output as a list or dict, by jc: the parser named, or the one jc's magic syntax picks for `argv`. An error when stdout was not captured, when no parser fits, or when jc is not installed.
 
+### `json()` → `Any`
+
+Stdout parsed as one JSON value.
+
+### `jsonl()` → `list[Any]`
+
+Each line of `lines` parsed as JSON; blank lines are skipped.
+
+### `lines()` → `list[str]`
+
+Stdout cut into lines, without their newline.
+
+### `path()` → `Path | None`
+
+The first line as a `Path`, not stripped; `None` when there is no output or that line is empty.
+
+### `paths()` → `list[Path]`
+
+Each line as a `Path`, not stripped; empty lines are skipped.
+
+### `yaml()` → `Any`
+
+Stdout parsed as one YAML document, by PyYAML's `safe_load`. PyYAML does not come with xoxo: without it, an `ImportError`.
+
+### `toml()` → `dict[str, Any]`
+
+Stdout parsed as a TOML document.
+
+### `xml()` → `ElementTree.Element[str]`
+
+Stdout parsed as XML: its root `Element`, by `xml.etree.ElementTree`.
+
 ## `Job`
 
 What `!(…)` gives. `from xoxo import Job`. How it runs: [background](language/reference.md#background).
@@ -72,6 +107,8 @@ tests = !(make test)
 make lint
 if not tests.wait(): print("tests failed")
 ```
+
+It has the converters of a `Result`: `lines`, `jsonl` and `paths` give their values as the output arrives, the others wait for the job.
 
 ### `cmd`: `str`
 
@@ -101,6 +138,34 @@ The job's stdout in bytes, as it arrives; then waits for the job and raises `Com
 for line in !(tail -f log).lines():
     if "ready" in line: break  # ends tail
 ```
+
+### `jsonl()` → `Iterator[Any]`
+
+`lines` parsed as JSON, one by one; blank lines are skipped.
+
+### `paths()` → `Iterator[Path]`
+
+`lines` as `Path`s, not stripped; empty lines are skipped.
+
+### `json()` → `Any`
+
+`.wait().json()`: the whole output as one JSON value.
+
+### `path()` → `Path | None`
+
+`.wait().path()`: the first line as a `Path`.
+
+### `yaml()` → `Any`
+
+`.wait().yaml()`: the whole output as YAML.
+
+### `toml()` → `dict[str, Any]`
+
+`.wait().toml()`: the whole output as TOML.
+
+### `xml()` → `ElementTree.Element[str]`
+
+`.wait().xml()`: the whole output as XML.
 
 ## `CommandError`
 

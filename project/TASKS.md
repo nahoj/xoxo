@@ -41,7 +41,7 @@ The need: `@json curl …` and Xonsh's other output-format decorators (a user as
 - `.yaml()` imports PyYAML on first use; without it, an `ImportError` that says to install it in xoxo's environment (as `.parse()` and jc). No new dependency. No `.lxml()`.
 - Users add converters: `from xoxo import converter`, then `@converter` on `def name(text: str)`: `r.name()` and `j.name()` exist. Redefining a custom name replaces it (rc reloaded); a name that `Result` or `Job` already has is a `ValueError`.
 
-### [ ] T88.1 Converters on `Result` and `Job`, and custom ones
+### [x] T88.1 Converters on `Result` and `Job`, and custom ones
 
 **Do:** the design above. Built-in ones are real methods with docstrings (`tools/gen_api.py` documents them); custom ones are found by `__getattr__`. Keep `Job`'s hint for `Result` attributes. `converter` is a public name of `xoxo`, lazy like the others. `.yaml()` needs a rule in `tests/test_layers.py` (first use only).
 **Done:** tables with a row per converter on both types, failure, not captured, a custom one, each refused name, a `break` out of `j.jsonl()` ending the job; `docs/python_api.g.md` regenerated.
