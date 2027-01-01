@@ -1,0 +1,75 @@
+src/xoxo/runtime/job_pipes.py
+  s_f20a1c2e7f2faa::t_24127e42c6affe 1-216
+docs/language/differences_from_xonsh.g.html
+  s_f20a1c2e7f2faa::t_1115e7cb2f4472 92
+docs/language/differences_from_xonsh.g.md
+  s_f20a1c2e7f2faa::t_7ba3292706c721 31
+docs/language/differences_from_xonsh.toml
+  s_f20a1c2e7f2faa::t_921050ef54f2ea 179-189
+docs/language/reference.md
+  s_f20a1c2e7f2faa::t_ceda2e0cfea68a 405-406,417
+docs/python_api.g.md
+  s_f20a1c2e7f2faa::t_f8543cebc641f5 39,127,131
+docs/technical/architecture.md
+  s_f20a1c2e7f2faa::t_4315a974fbcb86 37,75,100-102
+project/TASKS.md
+  s_f20a1c2e7f2faa::t_183e17d7af58b0 58
+project/backlog/agent-proposed.md
+  s_f20a1c2e7f2faa::t_409eeade33d4ea 23-24
+project/decisions.md
+  s_f20a1c2e7f2faa::t_574f40da1d6830 19,21,273,275
+src/xoxo/cli.py
+  s_f20a1c2e7f2faa::t_c3cef1244de4c3 153-156
+src/xoxo/interpreter/execute.py
+  s_f20a1c2e7f2faa::t_a3bbc3e815b300 156-157,164-165
+src/xoxo/runtime/backend.py
+  s_f20a1c2e7f2faa::t_7f257425a5acd7 52-54
+src/xoxo/runtime/pipeline.py
+  s_f20a1c2e7f2faa::t_6923eefee2606e 197-198,202,238,242,246
+src/xoxo/runtime/semantics.py
+  s_f20a1c2e7f2faa::t_447c7389f91cc3 7-9,24,186-188,191-192,204-206,209,212,225,229,231,241-245,247,257,262-266
+src/xoxo/runtime/session.py
+  s_f20a1c2e7f2faa::t_bfc47468035ff7 9,60,73-77,80
+src/xoxo/runtime/streams.py
+  s_f20a1c2e7f2faa::t_25b327d2dcb68f 8-9,23,32,82,92-93,98
+src/xoxo/runtime/types.py
+  s_f20a1c2e7f2faa::t_34a229ed1b616c 113,128-129,138,144-149,198,348,354-356,362-365,368-371
+src/xoxo/runtime/xonsh_aliases.py
+  s_f20a1c2e7f2faa::t_64257fece516ec 11,17,19,55,105-106,349-357,363-364,444-449,452-453,721-746
+src/xoxo/runtime/xonsh_backend.py
+  s_f20a1c2e7f2faa::t_f399a217e75439 49,74,83,164,192-193,217,325
+src/xoxo/runtime/xonsh_jobtable.py
+  s_f20a1c2e7f2faa::t_c6b2efe08c633a 28,99-100,102,106-115
+tests/backend/test_xonsh_backend.py
+  s_f20a1c2e7f2faa::t_7a100de44d5416 622-652,670
+tests/backend/test_xonsh_compat.py
+  s_f20a1c2e7f2faa::t_a73d1382c30924 411-430
+tests/cases/capturing.xo
+  s_f20a1c2e7f2faa::t_51e1416ee9ce0a 385-484
+tests/e2e/test_pty.py
+  s_f20a1c2e7f2faa::t_ff2b99d7d6a34c 1129-1157
+tests/e2e/test_scripts.py
+  s_f20a1c2e7f2faa::t_dbb19e9b03a477 879-910
+tests/fakes.py
+  s_f20a1c2e7f2faa::t_72b597066b7806 43
+tests/runtime/test_ops.py
+  s_f20a1c2e7f2faa::t_998600b3da1c58 1252,1257
+tests/test_cli.py
+  s_f20a1c2e7f2faa::t_3789b7487a9a06 157-163,165,167,171,187-189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f95b516f77a34edd3b686ddc463bc3a78b5d76b",
+  "prompts": {},
+  "sessions": {
+    "s_f20a1c2e7f2faa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39e12337-178e-4ed5-b198-54e6c8a5836e",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
