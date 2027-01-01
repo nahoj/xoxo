@@ -156,7 +156,9 @@ class JobPipes:
         while True:
             self._reader = threading.get_ident()
             if pipe.kept:  # also what a `.wait()` inside the loop read
-                yield pipe.take()
+                with self._lock:  # another thread may be in `.wait()`
+                    chunk = pipe.take()
+                yield chunk
             elif self._open():
                 self._turn()
             else:

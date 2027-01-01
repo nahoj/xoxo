@@ -1,6 +1,7 @@
 """Values that cross the backend seam and reach users."""
 
 import subprocess
+import threading
 from collections.abc import Callable, Container, Generator, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import partial
@@ -348,15 +349,17 @@ class Job:
         self._stream = stream  # stdout as it comes; None: not captured
         self._stop = stop  # ends the job's processes (SIGTERM)
         self._claimed = False
+        self._waiting = threading.RLock()  # two threads may wait: one reads
         self._result: Result | None = None
 
     def wait(self) -> Result:
         """Read the job's captured streams to their end, wait for it and return its
         ``Result``; calling it again is harmless. Until then, or ``lines`` and the
         like, nothing reads them, and a job that fills a pipe is blocked."""
-        if self._result is None:
-            self._result = self._finish()
-        return self._result
+        with self._waiting:
+            if self._result is None:
+                self._result = self._finish()
+            return self._result
 
     def chunks(self) -> Generator[bytes]:
         """The job's stdout in bytes, as it arrives, none of it kept; then waits for

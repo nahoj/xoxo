@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M73, T74, T75, M76, M77, T78 to T87, M88 and T89 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85), `git show 76042d6:project/TASKS.md` (T86, T87), `git show 2bf58e0:project/TASKS.md` (M88), `git show e7ef2c1:project/TASKS.md` (T89).
+M73, T74, T75, M76, M77, T78 to T87, M88, T89 and M90 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85), `git show 76042d6:project/TASKS.md` (T86, T87), `git show 2bf58e0:project/TASKS.md` (M88), `git show e7ef2c1:project/TASKS.md` (T89), `git show 90172bc:project/TASKS.md` (M90).
 
 ## Conventions for implementers
 
@@ -29,41 +29,6 @@ M73, T74, T75, M76, M77, T78 to T87, M88 and T89 are done and reviewed; their ta
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
-
-## M90: Captures through pipes
-
-The need: behave as other shells, and backpressure on streamed jobs, instead of temp files that grow (PO, 2027-01-01). Replaces decision 2 for captures.
-
-Scope: what a command writes and xoxo captures: `$(…)`, `${ … }`, `![… |-o/-e]`, `!(…)`. Unchanged: stdin values (`|$`, `<|`, `<<<`) and `<(L)` (decision 197: `L`'s status comes first).
-
-Design:
-- Xonsh still gets redirect targets as paths: `/dev/fd/N` of the pipe, as a stage's thread already does (decision 176). Appending (`2>` over every command) must work on it.
-- xoxo closes its write end when the capture's body ends (a job that is a thread: when the thread ends, as it opens the path later); the capture ends at end of file. So `$(…)` waits for a background process that keeps stdout, as in bash. ^C during that wait works. No other copy of a write end may survive: test each way below.
-- `$(…)`, `${ … }`, `![…]`: a reader drains into memory while the body runs (the body writes more than a pipe holds, from Python and from programs).
-- `!(…)`: nothing reads until `.wait()`, `.lines()` or `.chunks()`: the job blocks on a full pipe, as a bash coproc. Backpressure is the point; do not drain it early. PO's choice over draining until a reader comes.
-  - `.wait()` drains both pipes at once.
-  - `.lines()`/`.chunks()` read stdout and drain stderr meanwhile, else a job that writes much to stderr deadlocks.
-  - After them, `.wait()` gives the status and `.err`; `.out` is an error (it was streamed). Nothing is kept, so a long stream takes constant memory.
-- A pipe that stays full 5 s with no reader: one warning per job on stderr, in scripts too, not garbling the line being typed: `warning: job 'server' is blocked: its output is not being read (call .wait() or .lines())`. Full is "a writer would block", which small writes reach below the pipe's capacity: test with 3000-byte writes. Linux only; elsewhere no warning.
-- A discarded `Job` (`!(server)` as a statement) keeps its pipes open: garbage collection must not kill or unblock it.
-- Leaving xoxo with an unread job does not hang: the read ends are closed (a program then gets `SIGPIPE`, a thread job `BrokenPipeError`).
-
-Decisions 2 and 204 are rewritten: options set aside: temp files (disk grows while streaming, polling); drain until a reader asks (never blocks, but is not what other shells do); a timeout that kills the job. `architecture.md`, "Streams are wired with files, not pipes", too.
-
-### [x] T90.1 `$(…)`, `${ … }` and `![…]` capture through pipes
-
-**Do:** the design above for the captures that wait. Also a capture inside a stage's or job's thread, nested captures, a thread job started inside a capture (it keeps the pipe: the capture waits, as bash).
-**Done:** rows for each, with more output than a pipe holds (1 MiB), stdout and stderr together and apart, ^C (e2e pty), no leftover fd after many captures; the reference says what now waits; `uv run pytest -m perf` passes.
-
-### [x] T90.2 `!(…)` jobs through pipes
-
-**Do:** the design above for jobs; `streams.follow` goes.
-**Done:** rows for: `.wait()` on a job that filled both pipes; `.lines()` on one that writes 1 MiB to stderr; a slow reader holding the producer back; `while not j.done` on a small job; `break` out of `.lines()`; a discarded job; leaving a script with an unread job (a program and a function alias).
-
-### [x] T90.3 The warning for a blocked job
-
-**Do:** the design above; one thread for all jobs, only while some are unread.
-**Done:** rows with the delay made short (a program, small writes, stderr alone; none when read or when not full; once); a pty row at the prompt; the reference (Background) says that an unread job blocks, and what to do (`|-OE` for a job whose output should just show).
 
 ## [ ] T91 `$(…)` and `<(L)` run in a thread
 

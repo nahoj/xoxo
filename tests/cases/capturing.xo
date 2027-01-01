@@ -419,6 +419,16 @@ for line in j.lines(): print(line, j.wait().returncode)
 #> a 0
 #> b 0
 
+# two threads that wait get the same result
+import threading
+j = !(sh -c 'sleep 0.3; echo a')
+got = []
+threads = [threading.Thread(target=lambda: got.append(j.wait().out)) for _ in range(2)]
+for t in threads: t.start()
+for t in threads: t.join()
+print(got)
+#> ['a\n', 'a\n']
+
 # a small job ends unread
 import time
 j = !(echo small)
